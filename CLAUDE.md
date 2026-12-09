@@ -103,7 +103,7 @@ Two-column layout: left panel = all inputs, right panel = live preview iframe. S
 - English toggle + Export Draft + Import Draft (+ hidden file input, `#draft-feedback`)
 - Greeting (`<details>`: titles, English notice, Sympa toggle + greetings per language)
 - Introduction (DE + EN EasyMDE)
-- Table of Contents (`#toggle-toc`, then `#toc-fields`: titles + topic lists)
+- Table of Contents (`#toggle-toc`, then `#toc-fields`: `#toggle-toc-markdown`, titles, and per language either the topic list (`.toc-topic-fields`) or a Markdown editor (`.toc-topic-md`))
 - Main Text (DE + EN EasyMDE)
 - Final Greeting (`<details>`: `#sign-off-position` select, two lines per language)
 - Footer (`<details>`: `#footer-list` of blocks, `#footer-add-type` + `#footer-add`)
@@ -113,7 +113,7 @@ Two-column layout: left panel = all inputs, right panel = live preview iframe. S
 
 ## State: the Draft
 
-`Draft` (in `src/presets.ts`) is the single state shape: used by localStorage (key `asta-mail-builder`), Export/Import Draft, and presets. Fields: titles, English notice, `sympaModeDE/EN` + greetings, intros, `tocEnabled`, ToC titles + `deToc`/`enToc` (string arrays), mains, `signOffPosition` (`'afterIntro' | 'end'`), `de/enFinalGreeting1/2`, `footer: FooterBlock[]`, `englishEnabled`.
+`Draft` (in `src/presets.ts`) is the single state shape: used by localStorage (key `asta-mail-builder`), Export/Import Draft, and presets. Fields: titles, English notice, `sympaModeDE/EN` + greetings, intros, `tocEnabled`, ToC titles + `deToc`/`enToc` (string arrays) + `tocMarkdown` and `deTocMd`/`enTocMd` (both kept, `tocMarkdown` picks which one renders), mains, `signOffPosition` (`'afterIntro' | 'end'`), `de/enFinalGreeting1/2`, `footer: FooterBlock[]`, `englishEnabled`.
 
 `FooterBlock = { type: 'text' | 'link' | 'email' | 'phone', text, url }` (`url` only for links; email → `mailto:text`, phone → `tel:` + digits/`+`; text keeps line breaks).
 
@@ -127,7 +127,7 @@ Two-column layout: left panel = all inputs, right panel = live preview iframe. S
 
 ## Editors
 
-EasyMDE with `EDITOR_TOOLBAR_OPTIONS` (no `image`, no `check-list`; H1–H3 buttons). Each editor also gets:
+EasyMDE with `EDITOR_TOOLBAR_OPTIONS` (no `image`, no `check-list`; H1–H3 buttons). Six editors: intro, ToC Markdown and main, each DE + EN (`allEditors()`). Switching *Topics as Markdown* on with an empty editor fills it from the topic fields as a numbered list; hidden editors get `codemirror.refresh()` when shown. Each editor also gets:
 - CodeMirror's `closebrackets` addon (`autoCloseBrackets: '()[]'`), imported from the `codemirror` package EasyMDE already depends on.
 - `linkOnPaste`: pasting an `http(s)://` or `mailto:` URL over a selection inserts `[selection](url)`.
 - A debounced (700 ms) H6 check: `######` outlines the editor yellow, shows a `.heading-warning-hint` below it, turns all Copy/Export buttons yellow (`has-warning`), and `confirmIfHeadingWarning()` asks before copy/export. Advisory only.
@@ -148,7 +148,7 @@ With Sympa mode on, the greeting is real Sympa template syntax that must reach S
 
 `assembleHtml(draft)` builds:
 1. English notice (only if English is on and the notice is non-empty)
-2. `buildLanguageBlock('de')`: h1 title, greeting, intro, [sign-off if `afterIntro`], [ToC box if `tocEnabled`], main, [sign-off if `end`]. Empty title/greeting/sign-off/ToC parts are skipped.
+2. `buildLanguageBlock('de')`: h1 title, greeting, intro, [sign-off if `afterIntro`], [ToC box if `tocEnabled`: topic fields as `<ol>`, or the rendered ToC Markdown; skipped if title and list are empty], main, [sign-off if `end`]. Empty title/greeting/sign-off/ToC parts are skipped.
 3. If English is on: divider + `buildLanguageBlock('en')`
 4. Footer: one `<p>` per non-empty block
 
@@ -170,7 +170,7 @@ The ToC title is a bold 18px `<p>`, not a heading, so it never matches a body he
 
 - **Copy HTML**: clipboard, "Copied!" for 1.5 s
 - **Export .html**: downloads `asta-mail.html`
-- **Export PDF**: renders the mail in a hidden 420 px iframe, sets `@page { size: 420px <height> }` with height = content × 1.2 + 100 px (print layout runs ~5–8% taller than screen in Chrome; the headroom shows as grey background), and calls `print()`. One long page in Chrome/Firefox; Safari may split pages.
+- **Export PDF**: renders the mail in a hidden 420 px iframe, forces the template's `max-width:600px` rules (Chrome ignores that media query when printing), sets `@page { size: 420px <height> }` with height = content × 1.03 + 20 px, and calls `print()`. The frame's background is the footer black, so the safety margin reads as footer, not as a gap. One long page in Chrome/Firefox; Safari may split pages.
 - **Export / Import Draft**: `asta-mail-draft.json`; import goes through `normalizeDraft`, parse errors show in `#draft-feedback`.
 - **Reset / Clear all**: confirm, clear localStorage, apply the newsletter preset
 - **English / Sympa / ToC toggles**: pill buttons (`setToggle`), state kept in module variables, field values kept when off

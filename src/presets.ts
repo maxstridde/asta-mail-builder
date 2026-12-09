@@ -30,6 +30,9 @@ export interface Draft {
   enTocTitle: string
   deToc: string[]
   enToc: string[]
+  tocMarkdown: boolean
+  deTocMd: string
+  enTocMd: string
   deMain: string
   enMain: string
   signOffPosition: SignOffPosition
@@ -66,6 +69,9 @@ const newsletter: Draft = {
   enTocTitle: 'Topics of this issue',
   deToc: topics(),
   enToc: enTopics(),
+  tocMarkdown: false,
+  deTocMd: '',
+  enTocMd: '',
   deMain: '',
   enMain: '',
   signOffPosition: 'end',
@@ -124,6 +130,9 @@ const blank: Draft = {
   enTocTitle: '',
   deToc: [],
   enToc: [],
+  tocMarkdown: false,
+  deTocMd: '',
+  enTocMd: '',
   deMain: '',
   enMain: '',
   signOffPosition: 'end',

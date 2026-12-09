@@ -134,17 +134,24 @@
             <h2>Table of Contents</h2>
             <button id="toggle-toc" type="button" class="sympa-toggle">Table of contents: On</button>
             <div id="toc-fields">
+            <button id="toggle-toc-markdown" type="button" class="sympa-toggle">Topics as Markdown: Off</button>
             <div class="lang-pair">
               <label class="lang-label">DE — Table of Contents</label>
               <input id="de-toc-title" type="text" />
-              <div id="de-toc-list" class="toc-list"></div>
-              <button id="de-toc-add" type="button" class="toc-add">+ Add topic</button>
+              <div class="toc-topic-fields">
+                <div id="de-toc-list" class="toc-list"></div>
+                <button id="de-toc-add" type="button" class="toc-add">+ Add topic</button>
+              </div>
+              <div class="toc-topic-md"><textarea id="de-toc-md"></textarea></div>
             </div>
             <div class="lang-pair english-only">
               <label class="lang-label">EN — Table of Contents</label>
               <input id="en-toc-title" type="text" />
-              <div id="en-toc-list" class="toc-list"></div>
-              <button id="en-toc-add" type="button" class="toc-add">+ Add topic</button>
+              <div class="toc-topic-fields">
+                <div id="en-toc-list" class="toc-list"></div>
+                <button id="en-toc-add" type="button" class="toc-add">+ Add topic</button>
+              </div>
+              <div class="toc-topic-md"><textarea id="en-toc-md"></textarea></div>
             </div>
             </div>
           </section>

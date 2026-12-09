@@ -502,3 +502,12 @@ select {
 .site-footer a {
   color: var(--asta-red);
 }
+
+.toc-topic-md .CodeMirror,
+.toc-topic-md .CodeMirror-scroll {
+  min-height: 120px !important; /* EasyMDE's default is 300px */
+}
+
+#toggle-toc-markdown {
+  margin-bottom: 12px;
+}

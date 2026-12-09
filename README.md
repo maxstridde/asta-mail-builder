@@ -18,7 +18,7 @@ Details:
 - **Headings:** `#` to `#####` (H1–H5). In the mail every heading becomes one level smaller, so the title stays the only main heading. H6 is not supported; it is flagged yellow and exported as H5.
 - **Links:** `[text](https://…)`, or select text and paste a URL over it. `(` and `[` close themselves.
 - **Sympa greeting:** with *Sympa: On*, the greeting keeps Sympa's personalization (`[% IF user.gecos %] … [% END %]`), so every recipient gets their name. Turn it off for lists without names.
-- **Table of contents:** switch it on/off; reorder topics with ↑/↓.
+- **Table of contents:** switch it on/off. Enter topics one per field (reorder with ↑/↓), or switch *Topics as Markdown* on and write the list (or anything else) in Markdown.
 - **Sign-off:** at the end of the mail or right after the introduction.
 - **Footer:** a list of blocks (text, link, email, phone) you can add, remove and reorder with ↑/↓.
 - **English: On/Off** includes or drops the English half; your English text is kept either way.

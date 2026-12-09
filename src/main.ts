@@ -69,12 +69,16 @@ function buildGreeting(named: string, fallback: string): string {
   return `<p>[% IF user.gecos -%] ${namedWithTag} [%~ ELSE -%] ${escapeHtml(fallback)}[%~ END -%]</p>`
 }
 
-function buildToc(title: string, items: string[]): string {
+function topicList(items: string[]): string {
+  const lis = items.filter((i) => i.trim()).map((i) => `<li>${escapeHtml(i)}</li>`).join('')
+  return lis ? `<ol style="margin-top:0; padding-left:20px;">${lis}</ol>` : ''
+}
+
+// list: HTML from topicList() or from the Topics Markdown editor.
+function buildToc(title: string, list: string): string {
   const titleHtml = title.trim()
     ? `<p style="font-size:18px; font-weight:bold; color:${RED}; margin:5px 0;">${escapeHtml(title)}</p>`
     : ''
-  const lis = items.filter((i) => i.trim()).map((i) => `<li>${escapeHtml(i)}</li>`).join('')
-  const list = lis ? `<ol style="margin-top:0; padding-left:20px;">${lis}</ol>` : ''
   if (!titleHtml && !list) return ''
   return (
     `<table role="presentation" class="content-box" width="100%" cellspacing="0" cellpadding="0" ` +
@@ -106,7 +110,12 @@ function buildLanguageBlock(d: Draft, lang: 'de' | 'en'): string {
   else if (simpleGreeting.trim()) parts.push(`<p>${escapeHtml(simpleGreeting)}</p>`)
   parts.push(renderMarkdown(de ? d.deIntro : d.enIntro))
   if (d.signOffPosition === 'afterIntro') parts.push(signOff)
-  if (d.tocEnabled) parts.push(de ? buildToc(d.deTocTitle, d.deToc) : buildToc(d.enTocTitle, d.enToc))
+  if (d.tocEnabled) {
+    const list = d.tocMarkdown
+      ? renderMarkdown(de ? d.deTocMd : d.enTocMd).trim()
+      : topicList(de ? d.deToc : d.enToc)
+    parts.push(buildToc(de ? d.deTocTitle : d.enTocTitle, list))
+  }
   parts.push(renderMarkdown(de ? d.deMain : d.enMain))
   if (d.signOffPosition === 'end') parts.push(signOff)
   return parts.filter(Boolean).join('\n')
@@ -193,6 +202,7 @@ const toggleTocBtn = $<HTMLButtonElement>('toggle-toc')
 const tocFields = $<HTMLDivElement>('toc-fields')
 const deTocTitleInput = $<HTMLInputElement>('de-toc-title')
 const enTocTitleInput = $<HTMLInputElement>('en-toc-title')
+const toggleTocMarkdownBtn = $<HTMLButtonElement>('toggle-toc-markdown')
 const deTocList = $<HTMLDivElement>('de-toc-list')
 const enTocList = $<HTMLDivElement>('en-toc-list')
 
@@ -213,12 +223,15 @@ let deIntroMde: EasyMDE
 let enIntroMde: EasyMDE
 let deMainMde: EasyMDE
 let enMainMde: EasyMDE
-const allEditors = () => [deIntroMde, enIntroMde, deMainMde, enMainMde]
+let deTocMde: EasyMDE
+let enTocMde: EasyMDE
+const allEditors = () => [deIntroMde, enIntroMde, deTocMde, enTocMde, deMainMde, enMainMde]
 
 let englishEnabled = true
 let sympaModeDE = true
 let sympaModeEN = true
 let tocEnabled = true
+let tocMarkdown = false
 
 // --- Reorderable rows (Topics and Footer blocks share this) ---------------
 
@@ -334,6 +347,9 @@ function collectState(): Draft {
     enTocTitle: enTocTitleInput.value,
     deToc: getTocValues(deTocList),
     enToc: getTocValues(enTocList),
+    tocMarkdown,
+    deTocMd: deTocMde.value(),
+    enTocMd: enTocMde.value(),
     deMain: deMainMde.value(),
     enMain: enMainMde.value(),
     signOffPosition: signOffPositionSelect.value as SignOffPosition,
@@ -373,6 +389,14 @@ function setTocVisibility(enabled: boolean): void {
   setToggle(toggleTocBtn, 'Table of contents', enabled)
 }
 
+function setTocMarkdownVisibility(on: boolean): void {
+  document.querySelectorAll<HTMLElement>('.toc-topic-fields').forEach((el) => (el.hidden = on))
+  document.querySelectorAll<HTMLElement>('.toc-topic-md').forEach((el) => (el.hidden = !on))
+  setToggle(toggleTocMarkdownBtn, 'Topics as Markdown', on)
+  // CodeMirror cannot measure itself while hidden.
+  if (on) for (const mde of [deTocMde, enTocMde]) mde.codemirror.refresh()
+}
+
 function applyState(d: Draft): void {
   deTitleInput.value = d.deTitle
   enTitleInput.value = d.enTitle
@@ -400,6 +424,10 @@ function applyState(d: Draft): void {
   enTocTitleInput.value = d.enTocTitle
   setTocValues(deTocList, d.deToc)
   setTocValues(enTocList, d.enToc)
+  tocMarkdown = d.tocMarkdown
+  deTocMde.value(d.deTocMd)
+  enTocMde.value(d.enTocMd)
+  setTocMarkdownVisibility(tocMarkdown)
 
   signOffPositionSelect.value = d.signOffPosition
   deFinalGreeting1Input.value = d.deFinalGreeting1
@@ -570,9 +598,11 @@ function exportHtml(): void {
 const PDF_WIDTH_PX = 420 // roughly a phone screen
 
 // Prints the mail at phone width as one long page: render it in a hidden
-// iframe, measure its height, then set the @page size from that.
-// Print layout comes out ~5–8% taller than screen layout (measured in Chrome),
-// so the page gets 20% + 100px headroom; the extra shows as grey mail background.
+// iframe, measure its height, then set the @page size to that.
+// Chrome does not apply the template's @media (max-width:600px) rules when
+// printing, so they are forced here; otherwise print is laid out with the
+// desktop padding and runs taller than measured. A 3% + 20px margin covers
+// the remaining print-vs-screen differences between browsers.
 // ponytail: relies on @page size support (Chrome, Firefox); Safari may still split pages.
 function exportPdf(): void {
   if (!confirmIfHeadingWarning()) return
@@ -582,12 +612,14 @@ function exportPdf(): void {
     const win = frame.contentWindow
     const doc = frame.contentDocument
     if (!win || !doc) return
-    const height = Math.ceil(doc.documentElement.scrollHeight * 1.2) + 100
     const style = doc.createElement('style')
     style.textContent =
-      `@page { size: ${PDF_WIDTH_PX}px ${height}px; margin: 0; } ` +
-      `html, body { background: #f3f3f3; -webkit-print-color-adjust: exact; print-color-adjust: exact; }`
+      `table[class="main"] { width: 90% !important; } td[class="content"] { padding: 20px !important; } ` +
+      // Footer black below the mail: the safety margin reads as footer, not as a gap.
+      `html, body { background: #111111 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }`
     doc.head.appendChild(style)
+    const height = Math.ceil(doc.documentElement.scrollHeight * 1.03) + 20
+    style.textContent += ` @page { size: ${PDF_WIDTH_PX}px ${height}px; margin: 0; }`
     win.addEventListener('afterprint', () => frame.remove())
     win.focus()
     win.print()
@@ -659,6 +691,8 @@ function init(): void {
   enIntroMde = initEasyMde('en-intro')
   deMainMde = initEasyMde('de-main')
   enMainMde = initEasyMde('en-main')
+  deTocMde = initEasyMde('de-toc-md')
+  enTocMde = initEasyMde('en-toc-md')
 
   for (const mde of allEditors()) {
     const scheduleHeadingCheck = debounce(() => checkHeadings(mde), HEADING_DEBOUNCE_MS)
@@ -700,6 +734,19 @@ function init(): void {
   toggleTocBtn.addEventListener('click', () => {
     tocEnabled = !tocEnabled
     setTocVisibility(tocEnabled)
+    scheduleUpdate()
+  })
+  toggleTocMarkdownBtn.addEventListener('click', () => {
+    tocMarkdown = !tocMarkdown
+    // First switch: start the Markdown from the topic fields.
+    const fill = (mde: EasyMDE, list: HTMLDivElement) => {
+      if (tocMarkdown && !mde.value().trim()) {
+        mde.value(getTocValues(list).filter((t) => t.trim()).map((t, i) => `${i + 1}. ${t}`).join('\n'))
+      }
+    }
+    fill(deTocMde, deTocList)
+    fill(enTocMde, enTocList)
+    setTocMarkdownVisibility(tocMarkdown)
     scheduleUpdate()
   })
   toggleSympaDEBtn.addEventListener('click', () => {
