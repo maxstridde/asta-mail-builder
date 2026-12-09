@@ -75,6 +75,7 @@ function buildToc(title: string, items: string[]): string {
     : ''
   const lis = items.filter((i) => i.trim()).map((i) => `<li>${escapeHtml(i)}</li>`).join('')
   const list = lis ? `<ol style="margin-top:0; padding-left:20px;">${lis}</ol>` : ''
+  if (!titleHtml && !list) return ''
   return (
     `<table role="presentation" class="content-box" width="100%" cellspacing="0" cellpadding="0" ` +
     `style="margin-top:30px; background-color:#eeeeee; border-left: 5px solid ${RED};">` +
@@ -145,10 +146,11 @@ function assembleHtml(d: Draft): string {
   parts.push(buildLanguageBlock(d, 'de'))
   if (d.englishEnabled) parts.push(DIVIDER, buildLanguageBlock(d, 'en'))
 
-  // Function replacers: a "$" in user text must not be read as a replace pattern.
-  const html = templateHtml
-    .replace('{{CONTENT}}', () => parts.join('\n'))
-    .replace('{{FOOTER}}', () => buildFooter(d.footer))
+  // One pass, so a "{{FOOTER}}" typed into the content stays literal;
+  // function replacer, so a "$" in user text is not read as a replace pattern.
+  const html = templateHtml.replace(/\{\{(CONTENT|FOOTER)\}\}/g, (_, k) =>
+    k === 'CONTENT' ? parts.join('\n') : buildFooter(d.footer),
+  )
   return stripComments(html)
 }
 

@@ -165,5 +165,19 @@ export function normalizeDraft(raw: Record<string, unknown>): Draft {
   for (const key of Object.keys(draft)) {
     if (key.startsWith('footer') && key !== 'footer') delete draft[key]
   }
+  // Anything with the wrong type (hand-edited or corrupt JSON) falls back to the default.
+  const defaults = presetDraft('newsletter') as unknown as Record<string, unknown>
+  const typeOf = (v: unknown) => (Array.isArray(v) ? 'array' : typeof v)
+  for (const [key, def] of Object.entries(defaults)) {
+    if (typeOf(draft[key]) !== typeOf(def)) draft[key] = def
+  }
+  const str = (v: unknown) => (typeof v === 'string' ? v : '')
+  const types: FooterBlockType[] = ['text', 'link', 'email', 'phone']
+  draft.footer = (draft.footer as unknown[])
+    .filter((b): b is Record<string, unknown> => !!b && typeof b === 'object')
+    .map((b) => ({ type: types.includes(b.type as FooterBlockType) ? (b.type as FooterBlockType) : 'text', text: str(b.text), url: str(b.url) }))
+  draft.deToc = draft.deToc.map(str)
+  draft.enToc = draft.enToc.map(str)
+  if (draft.signOffPosition !== 'afterIntro') draft.signOffPosition = 'end'
   return draft
 }
