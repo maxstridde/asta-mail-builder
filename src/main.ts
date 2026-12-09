@@ -1,163 +1,63 @@
 import EasyMDE from 'easymde'
 import { marked } from 'marked'
 import 'easymde/dist/easymde.min.css'
+import 'codemirror/addon/edit/closebrackets.js'
 import templateHtml from './template.html?raw'
 import './style.css'
+import {
+  PRESETS, presetDraft, normalizeDraft,
+  type Draft, type FooterBlock, type FooterBlockType, type SignOffPosition,
+} from './presets'
 
 const STORAGE_KEY = 'asta-mail-builder'
-const TOC_DEFAULT_COUNT = 3
 
-// Buttons intentionally excluded from the editor toolbar: 'image' (no image
-// uploads in this tool — the logo is template-baked) and 'check-list' (not
-// useful in email markdown). To restore either for a future version, add the
-// name back into this array — see EasyMDE's toolbarBuiltInButtons for the
-// full default order this list is based on.
+// 'image' and 'check-list' are left out on purpose (no image uploads; task
+// lists make no sense in a mail). Add a name back to restore it.
 const EDITOR_TOOLBAR_OPTIONS = [
-  'bold', 'italic', 'strikethrough', 'heading-2', 'heading-3', '|',
+  'bold', 'italic', 'strikethrough', 'heading-1', 'heading-2', 'heading-3', '|',
   'quote', 'unordered-list', 'ordered-list', '|',
   'link', '|',
   'preview', 'side-by-side', 'fullscreen', '|',
   'guide',
 ] as const
 
-interface PersistedState {
-  deTitle: string
-  enTitle: string
-  englishNotice: string
-  sympaModeDE: boolean
-  sympaModeEN: boolean
-  deGreeting1: string
-  deGreeting2: string
-  deGreetingSimple: string
-  enGreeting1: string
-  enGreeting2: string
-  enGreetingSimple: string
-  deIntro: string
-  enIntro: string
-  deTocTitle: string
-  enTocTitle: string
-  deToc: string[]
-  enToc: string[]
-  deMain: string
-  enMain: string
-  deFinalGreeting1: string
-  deFinalGreeting2: string
-  enFinalGreeting1: string
-  enFinalGreeting2: string
-  footerAddress: string
-  footerEmailText: string
-  footerEmailHref: string
-  footerMailinglistText: string
-  footerMailinglistHref: string
-  footerUnsubscribeText: string
-  footerUnsubscribeLinkText: string
-  footerUnsubscribeLinkHref: string
-  englishEnabled: boolean
-}
+const RED = '#85152A'
 
-function defaultState(): PersistedState {
-  const toc = () => Array.from({ length: TOC_DEFAULT_COUNT }, (_, i) => `item ${i + 1}`)
-  return {
-    deTitle: 'Neuigkeiten vom AStA',
-    enTitle: 'News from the AStA',
-    englishNotice: 'english version below',
-    sympaModeDE: true,
-    sympaModeEN: true,
-    deGreeting1: 'Hallo [Sympa Name],',
-    deGreeting2: 'Hallo!',
-    deGreetingSimple: 'Hallo!',
-    enGreeting1: 'Hello [Sympa Name],',
-    enGreeting2: 'Hello!',
-    enGreetingSimple: 'Hello!',
-    deIntro:
-      'Mehr Infos findest du auch auf unserer Website [asta-bonn.de](https://asta-bonn.de/de) oder auf unserem Instagram-Account [@asta_bonn](https://www.instagram.com/asta_bonn/).',
-    enIntro:
-      'Find out more on [asta-bonn.de](https://asta-bonn.de/de) or follow our Instagram [@asta_bonn](https://www.instagram.com/asta_bonn/).',
-    deTocTitle: 'Themen dieser Ausgabe',
-    enTocTitle: 'Topics of this issue',
-    deToc: toc(),
-    enToc: toc(),
-    deMain: '',
-    enMain: '',
-    deFinalGreeting1: 'Mit besten Grüßen',
-    deFinalGreeting2: 'euer AStA-Öffentlichkeitsreferat',
-    enFinalGreeting1: 'Best Wishes',
-    enFinalGreeting2: 'your AStA-Öffentlichkeitsreferat',
-    footerAddress: 'AStA Universität Bonn\nEndenicher Allee 19 (Container), 53115 Bonn',
-    footerEmailText: 'oeff@asta.uni-bonn.de',
-    footerEmailHref: 'mailto:oeff@asta.uni-bonn.de',
-    footerMailinglistText: 'Link zu Mailinglisten-Homepage',
-    footerMailinglistHref: 'https://listen.uni-bonn.de/wws/info/asta-newsletter',
-    footerUnsubscribeText: 'Zum Abmelden sende eine leere Mail an',
-    footerUnsubscribeLinkText: 'asta-newsletter-unsubscribe@listen.uni-bonn.de',
-    footerUnsubscribeLinkHref: 'mailto:asta-newsletter-unsubscribe@listen.uni-bonn.de',
-    englishEnabled: true,
-  }
-}
+// ---------------------------------------------------------------------------
+// Email assembly (pure: Draft in, HTML string out). See docs/template-notes.md.
+// ---------------------------------------------------------------------------
 
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
 }
 
-function replaceSection(
-  html: string,
-  startMarker: string,
-  endMarker: string,
-  newContent: string
-): string {
-  let searchFrom = 0
-  while (true) {
-    const startIdx = html.indexOf(startMarker, searchFrom)
-    if (startIdx === -1) {
-      throw new Error(`Template marker not found: ${startMarker}`)
-    }
-    const contentStart = startIdx + startMarker.length
-    const endIdx = html.indexOf(endMarker, contentStart)
-    if (endIdx === -1) {
-      throw new Error(`Template marker not found: ${endMarker}`)
-    }
-    const region = html.slice(contentStart, endIdx)
-
-    if (region.includes('<!-- EDIT -->')) {
-      const updated = region.replace('<!-- EDIT -->', newContent)
-      return html.slice(0, contentStart) + updated + html.slice(endIdx)
-    }
-    if (/<ol[^>]*>[\s\S]*<\/ol>/.test(region)) {
-      const updated = region.replace(/<ol[^>]*>[\s\S]*<\/ol>/, newContent)
-      return html.slice(0, contentStart) + updated + html.slice(endIdx)
-    }
-    if (/<p>\[%[\s\S]*<\/p>/.test(region)) {
-      const updated = region.replace(/<p>\[%[\s\S]*<\/p>/, newContent)
-      return html.slice(0, contentStart) + updated + html.slice(endIdx)
-    }
-
-    searchFrom = endIdx + endMarker.length
-  }
+// Removes every HTML comment except Outlook's <!--[if mso]> conditional block.
+function stripComments(html: string): string {
+  return html.replace(/<!--(?!\[if)[\s\S]*?-->/g, '')
 }
 
-function replaceToken(html: string, token: string, value: string): string {
-  if (!html.includes(token)) throw new Error(`Template token not found: ${token}`)
-  return html.replace(token, escapeHtml(value))
-}
+const HEADING_SIZES: Record<number, string> = { 2: '24px', 3: '20px', 4: '18px', 5: '16px', 6: '16px' }
 
-function stripRegion(html: string, startMarker: string, endMarker: string): string {
-  const startIdx = html.indexOf(startMarker)
-  if (startIdx === -1) throw new Error(`Template marker not found: ${startMarker}`)
-  const endIdx = html.indexOf(endMarker, startIdx)
-  if (endIdx === -1) throw new Error(`Template marker not found: ${endMarker}`)
-  return html.slice(0, startIdx) + html.slice(endIdx + endMarker.length)
+// Editor H1–H5 become H2–H6 so the title stays the only <h1>. H6 is clamped to
+// H5 first, so it also ends up as <h6>.
+function shiftHeadings(html: string): string {
+  return html.replace(/<(\/?)h([1-6])>/g, (_, close: string, n: string) => {
+    const level = Math.min(Number(n), 5) + 1
+    return close
+      ? `</h${level}>`
+      : `<h${level} style="font-size:${HEADING_SIZES[level]}; color:${RED}; margin-bottom:5px;">`
+  })
 }
 
 function postProcess(html: string): string {
-  return html
-    .replace(/<a /g, '<a style="color:#85152A; text-decoration:none;" ')
+  return shiftHeadings(html)
+    .replace(/<a /g, `<a style="color:${RED}; text-decoration:none;" `)
     .replace(/<ol>/g, '<ol style="margin-top:0; padding-left:20px;">')
     .replace(/<ul>/g, '<ul style="margin-top:0; padding-left:20px;">')
-    .replace(/<h2>/g, '<h2 style="font-size:24px; color:#85152A; margin-bottom:5px;">')
-    .replace(/<h3>/g, '<h3 style="font-size:18px; color:#85152A; margin-bottom:5px;">')
 }
 
 function renderMarkdown(markdown: string): string {
@@ -169,105 +69,92 @@ function buildGreeting(named: string, fallback: string): string {
   return `<p>[% IF user.gecos -%] ${namedWithTag} [%~ ELSE -%] ${escapeHtml(fallback)}[%~ END -%]</p>`
 }
 
-function buildToc(items: string[]): string {
-  const lis = items.map((item) => `<li>${escapeHtml(item)}</li>`).join('')
-  return `<ol style="margin-top:0; padding-left:20px;">${lis}</ol>`
-}
-
-function buildPlainTextWithLineBreaks(text: string): string {
-  return escapeHtml(text).replace(/\n/g, '<br>')
-}
-
-function assembleHtml(state: PersistedState): string {
-  let html = templateHtml
-
-  if (!state.englishEnabled) {
-    html = stripRegion(html, '<!-- EDIT EnglishNotice -->', '<!-- EnglishNotice End -->')
-    html = stripRegion(html, '<!-- ENGLISH BLOCK START -->', '<!-- ENGLISH BLOCK END -->')
-  } else {
-    html = replaceSection(html, '<!-- EDIT EnglishNotice -->', '<!-- EnglishNotice End -->', escapeHtml(state.englishNotice))
-  }
-
-  html = replaceSection(html, '<!-- EDIT Title -->', '<!-- Title End -->', escapeHtml(state.deTitle))
-  html = replaceSection(
-    html,
-    '<!-- EDIT optional Greeting -->',
-    '<!-- EDIT Introduction -->',
-    state.sympaModeDE
-      ? buildGreeting(state.deGreeting1, state.deGreeting2)
-      : `<p>${escapeHtml(state.deGreetingSimple)}</p>`
-  )
-  html = replaceSection(
-    html,
-    '<!-- EDIT Introduction -->',
-    '<!-- Introduction End -->',
-    renderMarkdown(state.deIntro)
-  )
-  html = replaceSection(html, '<!-- EDIT TocTitleDE -->', '<!-- TocTitleDE End -->', escapeHtml(state.deTocTitle))
-  html = replaceSection(
-    html,
-    '<!-- EDIT ordered List / unordered List of table of contents -->',
-    '<!-- End of List-->',
-    buildToc(state.deToc)
-  )
-  html = replaceSection(
-    html,
-    '<!-- EDIT Main Content -->',
-    '<!-- Main Content End-->',
-    renderMarkdown(state.deMain)
-  )
-  html = replaceSection(html, '<!-- EDIT FinalGreetingDE1 -->', '<!-- FinalGreetingDE1 End -->', escapeHtml(state.deFinalGreeting1))
-  html = replaceSection(html, '<!-- EDIT FinalGreetingDE2 -->', '<!-- FinalGreetingDE2 End -->', escapeHtml(state.deFinalGreeting2))
-
-  if (state.englishEnabled) {
-    html = replaceSection(html, '<!-- EDIT TitleEN -->', '<!-- TitleEN End -->', escapeHtml(state.enTitle))
-    html = replaceSection(
-      html,
-      '<!-- EDIT optional Greeting English  -->',
-      '<!-- EDIT Introduction  -->',
-      state.sympaModeEN
-        ? buildGreeting(state.enGreeting1, state.enGreeting2)
-        : `<p>${escapeHtml(state.enGreetingSimple)}</p>`
-    )
-    html = replaceSection(
-      html,
-      '<!-- EDIT Introduction  -->',
-      '<!-- Introduction End   -->',
-      renderMarkdown(state.enIntro)
-    )
-    html = replaceSection(html, '<!-- EDIT TocTitleEN -->', '<!-- TocTitleEN End -->', escapeHtml(state.enTocTitle))
-    html = replaceSection(
-      html,
-      '<!-- EDIT ordered List / unordered List of table of contents   -->',
-      '<!-- End of List-->',
-      buildToc(state.enToc)
-    )
-    html = replaceSection(
-      html,
-      '<!-- EDIT Main Content -->',
-      '<!-- Main Content End-->',
-      renderMarkdown(state.enMain)
-    )
-    html = replaceSection(html, '<!-- EDIT FinalGreetingEN1 -->', '<!-- FinalGreetingEN1 End -->', escapeHtml(state.enFinalGreeting1))
-    html = replaceSection(html, '<!-- EDIT FinalGreetingEN2 -->', '<!-- FinalGreetingEN2 End -->', escapeHtml(state.enFinalGreeting2))
-  }
-
-  html = replaceSection(html, '<!-- EDIT FooterAddress -->', '<!-- FooterAddress End -->', buildPlainTextWithLineBreaks(state.footerAddress))
-  html = replaceSection(html, '<!-- EDIT FooterEmailText -->', '<!-- FooterEmailText End -->', escapeHtml(state.footerEmailText))
-  html = replaceSection(html, '<!-- EDIT FooterMailinglistText -->', '<!-- FooterMailinglistText End -->', escapeHtml(state.footerMailinglistText))
-  html = replaceSection(html, '<!-- EDIT FooterUnsubscribeText -->', '<!-- FooterUnsubscribeText End -->', escapeHtml(state.footerUnsubscribeText))
-
-  // Render the unsubscribe link only when the link text is non-empty; otherwise output nothing.
-  const unsubscribeLinkHtml = state.footerUnsubscribeLinkText.trim()
-    ? `<a href="${escapeHtml(state.footerUnsubscribeLinkHref)}" class="footer-link" style="color:#cccccc; text-decoration:underline;">${escapeHtml(state.footerUnsubscribeLinkText)}</a>`
+function buildToc(title: string, items: string[]): string {
+  const titleHtml = title.trim()
+    ? `<p style="font-size:18px; font-weight:bold; color:${RED}; margin:5px 0;">${escapeHtml(title)}</p>`
     : ''
-  html = replaceSection(html, '<!-- EDIT FooterUnsubscribeLink -->', '<!-- FooterUnsubscribeLink End -->', unsubscribeLinkHtml)
-
-  html = replaceToken(html, '{{FOOTER_EMAIL_HREF}}', state.footerEmailHref)
-  html = replaceToken(html, '{{FOOTER_MAILINGLIST_HREF}}', state.footerMailinglistHref)
-
-  return html
+  const lis = items.filter((i) => i.trim()).map((i) => `<li>${escapeHtml(i)}</li>`).join('')
+  const list = lis ? `<ol style="margin-top:0; padding-left:20px;">${lis}</ol>` : ''
+  return (
+    `<table role="presentation" class="content-box" width="100%" cellspacing="0" cellpadding="0" ` +
+    `style="margin-top:30px; background-color:#eeeeee; border-left: 5px solid ${RED};">` +
+    `<tr><td style="padding:5px 15px 5px 15px; font-size:14px;">${titleHtml}${list}</td></tr></table>`
+  )
 }
+
+function buildSignOff(line1: string, line2: string): string {
+  if (!line1.trim() && !line2.trim()) return ''
+  return (
+    `<p style="margin-top:30px; margin-bottom:0;">${escapeHtml(line1)}</p>` +
+    `<p style="margin-top:0; margin-bottom:0;">${escapeHtml(line2)}</p>`
+  )
+}
+
+function buildLanguageBlock(d: Draft, lang: 'de' | 'en'): string {
+  const de = lang === 'de'
+  const title = de ? d.deTitle : d.enTitle
+  const sympa = de ? d.sympaModeDE : d.sympaModeEN
+  const simpleGreeting = de ? d.deGreetingSimple : d.enGreetingSimple
+  const signOff = de
+    ? buildSignOff(d.deFinalGreeting1, d.deFinalGreeting2)
+    : buildSignOff(d.enFinalGreeting1, d.enFinalGreeting2)
+
+  const parts: string[] = []
+  if (title.trim()) parts.push(`<h1 style="color:${RED}; font-size:26px; margin-bottom:10px;">${escapeHtml(title)}</h1>`)
+  if (sympa) parts.push(de ? buildGreeting(d.deGreeting1, d.deGreeting2) : buildGreeting(d.enGreeting1, d.enGreeting2))
+  else if (simpleGreeting.trim()) parts.push(`<p>${escapeHtml(simpleGreeting)}</p>`)
+  parts.push(renderMarkdown(de ? d.deIntro : d.enIntro))
+  if (d.signOffPosition === 'afterIntro') parts.push(signOff)
+  if (d.tocEnabled) parts.push(de ? buildToc(d.deTocTitle, d.deToc) : buildToc(d.enTocTitle, d.enToc))
+  parts.push(renderMarkdown(de ? d.deMain : d.enMain))
+  if (d.signOffPosition === 'end') parts.push(signOff)
+  return parts.filter(Boolean).join('\n')
+}
+
+const DIVIDER =
+  `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="${RED}" ` +
+  `style="background-color:${RED}; height:10px; margin-top: 20px; margin-bottom: 20px;"><tr><td></td></tr></table>`
+
+function footerLink(href: string, label: string): string {
+  return `<a href="${escapeHtml(href)}" class="footer-link" style="color:#cccccc; text-decoration:underline;">${label}</a>`
+}
+
+function buildFooterBlock(b: FooterBlock): string {
+  const text = b.text.trim()
+  const label = escapeHtml(text)
+  switch (b.type) {
+    case 'link': return b.url.trim() ? footerLink(b.url.trim(), label) : label
+    case 'email': return footerLink(`mailto:${text}`, label)
+    case 'phone': return footerLink(`tel:${text.replace(/[^\d+]/g, '')}`, label)
+    default: return label.replace(/\n/g, '<br>')
+  }
+}
+
+function buildFooter(blocks: FooterBlock[]): string {
+  return blocks
+    .filter((b) => b.text.trim())
+    .map((b, i) => `<p style="margin:${i ? '10px' : '0'} 0 0 0; color:#cccccc;">${buildFooterBlock(b)}</p>`)
+    .join('\n')
+}
+
+function assembleHtml(d: Draft): string {
+  const parts: string[] = []
+  if (d.englishEnabled && d.englishNotice.trim()) {
+    parts.push(`<p style="text-align:right; font-size:12px; margin-top:0; margin-bottom:0;"><em>${escapeHtml(d.englishNotice)}</em></p>`)
+  }
+  parts.push(buildLanguageBlock(d, 'de'))
+  if (d.englishEnabled) parts.push(DIVIDER, buildLanguageBlock(d, 'en'))
+
+  // Function replacers: a "$" in user text must not be read as a replace pattern.
+  const html = templateHtml
+    .replace('{{CONTENT}}', () => parts.join('\n'))
+    .replace('{{FOOTER}}', () => buildFooter(d.footer))
+  return stripComments(html)
+}
+
+// ---------------------------------------------------------------------------
+// UI
+// ---------------------------------------------------------------------------
 
 function debounce<Args extends unknown[]>(fn: (...args: Args) => void, ms: number) {
   let timer: number | undefined
@@ -300,77 +187,132 @@ const simpleFieldsDE = $<HTMLDivElement>('simple-fields-de')
 const sympaFieldsEN = $<HTMLDivElement>('sympa-fields-en')
 const simpleFieldsEN = $<HTMLDivElement>('simple-fields-en')
 
+const toggleTocBtn = $<HTMLButtonElement>('toggle-toc')
+const tocFields = $<HTMLDivElement>('toc-fields')
 const deTocTitleInput = $<HTMLInputElement>('de-toc-title')
 const enTocTitleInput = $<HTMLInputElement>('en-toc-title')
 const deTocList = $<HTMLDivElement>('de-toc-list')
 const enTocList = $<HTMLDivElement>('en-toc-list')
-const deTocAddBtn = $<HTMLButtonElement>('de-toc-add')
-const enTocAddBtn = $<HTMLButtonElement>('en-toc-add')
 
+const signOffPositionSelect = $<HTMLSelectElement>('sign-off-position')
 const deFinalGreeting1Input = $<HTMLInputElement>('de-final-greeting-1')
 const deFinalGreeting2Input = $<HTMLInputElement>('de-final-greeting-2')
 const enFinalGreeting1Input = $<HTMLInputElement>('en-final-greeting-1')
 const enFinalGreeting2Input = $<HTMLInputElement>('en-final-greeting-2')
 
-const footerAddressInput = $<HTMLTextAreaElement>('footer-address')
-const footerEmailTextInput = $<HTMLInputElement>('footer-email-text')
-const footerEmailHrefInput = $<HTMLInputElement>('footer-email-href')
-const footerMailinglistTextInput = $<HTMLInputElement>('footer-mailinglist-text')
-const footerMailinglistHrefInput = $<HTMLInputElement>('footer-mailinglist-href')
-const footerUnsubscribeTextInput = $<HTMLInputElement>('footer-unsubscribe-text')
-const footerUnsubscribeLinkTextInput = $<HTMLInputElement>('footer-unsubscribe-link-text')
-const footerUnsubscribeLinkHrefInput = $<HTMLInputElement>('footer-unsubscribe-link-href')
+const footerList = $<HTMLDivElement>('footer-list')
+const footerAddType = $<HTMLSelectElement>('footer-add-type')
 
 const toggleEnglishBtn = $<HTMLButtonElement>('toggle-english')
-
+const presetSelect = $<HTMLSelectElement>('preset')
 const previewIframe = $<HTMLIFrameElement>('preview')
 
 let deIntroMde: EasyMDE
 let enIntroMde: EasyMDE
 let deMainMde: EasyMDE
 let enMainMde: EasyMDE
+const allEditors = () => [deIntroMde, enIntroMde, deMainMde, enMainMde]
 
 let englishEnabled = true
 let sympaModeDE = true
 let sympaModeEN = true
+let tocEnabled = true
 
-function createTocRow(list: HTMLDivElement, value: string): HTMLDivElement {
-  const row = document.createElement('div')
-  row.className = 'toc-row'
+// --- Reorderable rows (Topics and Footer blocks share this) ---------------
 
-  const input = document.createElement('input')
-  input.type = 'text'
-  input.value = value
-  input.addEventListener('input', scheduleUpdate)
-
-  const removeBtn = document.createElement('button')
-  removeBtn.type = 'button'
-  removeBtn.textContent = '−'
-  removeBtn.addEventListener('click', () => {
-    row.remove()
+function smallButton(label: string, title: string, onClick: () => void): HTMLButtonElement {
+  const btn = document.createElement('button')
+  btn.type = 'button'
+  btn.textContent = label
+  btn.title = title
+  btn.setAttribute('aria-label', title)
+  btn.addEventListener('click', () => {
+    onClick()
     scheduleUpdate()
   })
+  return btn
+}
 
-  row.appendChild(input)
-  row.appendChild(removeBtn)
+function appendRow(list: HTMLElement, fields: HTMLElement[]): HTMLDivElement {
+  const row = document.createElement('div')
+  row.className = 'list-row'
+  const body = document.createElement('div')
+  body.className = 'list-row-body'
+  body.append(...fields)
+  row.append(
+    body,
+    smallButton('↑', 'Move up', () => row.previousElementSibling?.before(row)),
+    smallButton('↓', 'Move down', () => row.nextElementSibling?.after(row)),
+    smallButton('−', 'Remove', () => row.remove()),
+  )
   list.appendChild(row)
   return row
 }
 
-function getTocValues(list: HTMLDivElement): string[] {
-  return Array.from(list.querySelectorAll<HTMLInputElement>('input[type="text"]')).map(
-    (input) => input.value
-  )
+function textInput(value: string, placeholder = ''): HTMLInputElement {
+  const input = document.createElement('input')
+  input.type = 'text'
+  input.value = value
+  input.placeholder = placeholder
+  input.addEventListener('input', scheduleUpdate)
+  return input
 }
 
 function setTocValues(list: HTMLDivElement, values: string[]): void {
   list.innerHTML = ''
-  for (const value of values) {
-    createTocRow(list, value)
-  }
+  for (const value of values) appendRow(list, [textInput(value)])
 }
 
-function collectState(): PersistedState {
+function getTocValues(list: HTMLDivElement): string[] {
+  return Array.from(list.querySelectorAll<HTMLInputElement>('input')).map((i) => i.value)
+}
+
+const FOOTER_LABELS: Record<FooterBlockType, string> = {
+  text: 'Text', link: 'Link', email: 'Email', phone: 'Phone',
+}
+
+function appendFooterRow(block: FooterBlock): void {
+  const tag = document.createElement('span')
+  tag.className = 'block-type'
+  tag.textContent = FOOTER_LABELS[block.type]
+  const fields: HTMLElement[] = [tag]
+  if (block.type === 'text') {
+    const ta = document.createElement('textarea')
+    ta.rows = Math.max(1, block.text.split('\n').length)
+    ta.value = block.text
+    ta.dataset.field = 'text'
+    ta.addEventListener('input', scheduleUpdate)
+    fields.push(ta)
+  } else {
+    const placeholder = { link: 'Link text', email: 'name@asta.uni-bonn.de', phone: '+49 228 …' }[block.type]
+    const text = textInput(block.text, placeholder)
+    text.dataset.field = 'text'
+    fields.push(text)
+    if (block.type === 'link') {
+      const url = textInput(block.url, 'https://…')
+      url.dataset.field = 'url'
+      fields.push(url)
+    }
+  }
+  appendRow(footerList, fields).dataset.type = block.type
+}
+
+function setFooterBlocks(blocks: FooterBlock[]): void {
+  footerList.innerHTML = ''
+  blocks.forEach(appendFooterRow)
+}
+
+function getFooterBlocks(): FooterBlock[] {
+  return Array.from(footerList.children as HTMLCollectionOf<HTMLElement>).map((row) => {
+    const field = (name: string) =>
+      row.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-field="${name}"]`)?.value ?? ''
+    return { type: row.dataset.type as FooterBlockType, text: field('text'), url: field('url') }
+  })
+}
+
+// --- State ------------------------------------------------------------------
+
+function collectState(): Draft {
   return {
     deTitle: deTitleInput.value,
     enTitle: enTitleInput.value,
@@ -385,64 +327,131 @@ function collectState(): PersistedState {
     enGreetingSimple: enGreetingSimpleInput.value,
     deIntro: deIntroMde.value(),
     enIntro: enIntroMde.value(),
+    tocEnabled,
     deTocTitle: deTocTitleInput.value,
     enTocTitle: enTocTitleInput.value,
     deToc: getTocValues(deTocList),
     enToc: getTocValues(enTocList),
     deMain: deMainMde.value(),
     enMain: enMainMde.value(),
+    signOffPosition: signOffPositionSelect.value as SignOffPosition,
     deFinalGreeting1: deFinalGreeting1Input.value,
     deFinalGreeting2: deFinalGreeting2Input.value,
     enFinalGreeting1: enFinalGreeting1Input.value,
     enFinalGreeting2: enFinalGreeting2Input.value,
-    footerAddress: footerAddressInput.value,
-    footerEmailText: footerEmailTextInput.value,
-    footerEmailHref: footerEmailHrefInput.value,
-    footerMailinglistText: footerMailinglistTextInput.value,
-    footerMailinglistHref: footerMailinglistHrefInput.value,
-    footerUnsubscribeText: footerUnsubscribeTextInput.value,
-    footerUnsubscribeLinkText: footerUnsubscribeLinkTextInput.value,
-    footerUnsubscribeLinkHref: footerUnsubscribeLinkHrefInput.value,
+    footer: getFooterBlocks(),
     englishEnabled,
   }
 }
 
+function setToggle(btn: HTMLButtonElement, label: string, on: boolean): void {
+  btn.textContent = `${label}: ${on ? 'On' : 'Off'}`
+  btn.classList.toggle('off', !on)
+}
+
+function setEnglishVisibility(enabled: boolean): void {
+  document.querySelectorAll<HTMLElement>('.english-only').forEach((el) => {
+    el.style.display = enabled ? '' : 'none'
+  })
+  setToggle(toggleEnglishBtn, 'English', enabled)
+}
+
+function setSympaVisibility(lang: 'de' | 'en', enabled: boolean): void {
+  const [sympaFields, simpleFields, btn] =
+    lang === 'de'
+      ? [sympaFieldsDE, simpleFieldsDE, toggleSympaDEBtn]
+      : [sympaFieldsEN, simpleFieldsEN, toggleSympaENBtn]
+  sympaFields.hidden = !enabled
+  simpleFields.hidden = enabled
+  setToggle(btn, 'Sympa', enabled)
+}
+
+function setTocVisibility(enabled: boolean): void {
+  tocFields.hidden = !enabled
+  setToggle(toggleTocBtn, 'Table of contents', enabled)
+}
+
+function applyState(d: Draft): void {
+  deTitleInput.value = d.deTitle
+  enTitleInput.value = d.enTitle
+  englishNoticeInput.value = d.englishNotice
+
+  deGreeting1Input.value = d.deGreeting1
+  deGreeting2Input.value = d.deGreeting2
+  deGreetingSimpleInput.value = d.deGreetingSimple
+  enGreeting1Input.value = d.enGreeting1
+  enGreeting2Input.value = d.enGreeting2
+  enGreetingSimpleInput.value = d.enGreetingSimple
+  sympaModeDE = d.sympaModeDE
+  sympaModeEN = d.sympaModeEN
+  setSympaVisibility('de', sympaModeDE)
+  setSympaVisibility('en', sympaModeEN)
+
+  deIntroMde.value(d.deIntro)
+  enIntroMde.value(d.enIntro)
+  deMainMde.value(d.deMain)
+  enMainMde.value(d.enMain)
+
+  tocEnabled = d.tocEnabled
+  setTocVisibility(tocEnabled)
+  deTocTitleInput.value = d.deTocTitle
+  enTocTitleInput.value = d.enTocTitle
+  setTocValues(deTocList, d.deToc)
+  setTocValues(enTocList, d.enToc)
+
+  signOffPositionSelect.value = d.signOffPosition
+  deFinalGreeting1Input.value = d.deFinalGreeting1
+  deFinalGreeting2Input.value = d.deFinalGreeting2
+  enFinalGreeting1Input.value = d.enFinalGreeting1
+  enFinalGreeting2Input.value = d.enFinalGreeting2
+
+  setFooterBlocks(d.footer)
+
+  englishEnabled = d.englishEnabled
+  setEnglishVisibility(englishEnabled)
+
+  for (const mde of allEditors()) checkHeadings(mde)
+}
+
+function loadState(): Draft {
+  const raw = localStorage.getItem(STORAGE_KEY)
+  if (!raw) return presetDraft('newsletter')
+  try {
+    return normalizeDraft(JSON.parse(raw))
+  } catch {
+    return presetDraft('newsletter')
+  }
+}
+
+// --- Preview ----------------------------------------------------------------
+
 const MOBILE_QUERY = window.matchMedia('(max-width: 900px)')
 
-// The single, currently-attached iframe `load` handler. `updatePreview` runs
-// often (debounced per keystroke); replacing srcdoc fires a fresh `load`, so we
-// keep exactly one handler alive at a time to avoid listener buildup.
+// Reassigning srcdoc fires a fresh `load`; keep exactly one handler attached.
 let pendingPreviewLoad: (() => void) | null = null
 
 function updatePreview(): void {
   const state = collectState()
 
-  // Capture the preview's scroll position so reassigning srcdoc (which rebuilds
-  // the whole document and resets scroll to 0) doesn't snap the user to the top.
+  // Reassigning srcdoc resets scroll to 0; capture and restore it.
   let scrollX = 0
   let scrollY = 0
   try {
     scrollX = previewIframe.contentWindow?.scrollX ?? 0
     scrollY = previewIframe.contentWindow?.scrollY ?? 0
   } catch {
-    // contentWindow not readable yet (e.g. first call) — start from the top.
+    // contentWindow not readable yet (first call).
   }
 
-  if (pendingPreviewLoad) {
-    previewIframe.removeEventListener('load', pendingPreviewLoad)
-    pendingPreviewLoad = null
-  }
+  if (pendingPreviewLoad) previewIframe.removeEventListener('load', pendingPreviewLoad)
 
   const onLoad = () => {
-    // On narrow screens the preview lives in normal page flow, so size the
-    // iframe to its full content height (no nested scrollbar). On wide screens
-    // it fills the fixed-height sticky container, so leave height to CSS.
+    pendingPreviewLoad = null
+    // Narrow screens: the preview is in page flow, so size it to its content.
     if (MOBILE_QUERY.matches) {
       const doc = previewIframe.contentWindow?.document
       if (doc) {
-        // Reset to 0 first: scrollHeight returns max(content, frame), so if the
-        // old frame height is larger than the new content the iframe would never
-        // shrink. Collapsing to 0 forces scrollHeight == true content height.
+        // Collapse first: scrollHeight is max(content, frame), so it never shrinks otherwise.
         previewIframe.style.height = '0px'
         previewIframe.style.height = `${doc.documentElement.scrollHeight}px`
       }
@@ -460,107 +469,38 @@ function updatePreview(): void {
 
 const scheduleUpdate = debounce(updatePreview, 200)
 
-function loadState(): PersistedState {
-  const raw = localStorage.getItem(STORAGE_KEY)
-  if (!raw) return defaultState()
-  try {
-    return { ...defaultState(), ...JSON.parse(raw) }
-  } catch {
-    return defaultState()
-  }
-}
+// --- Editors ----------------------------------------------------------------
 
-function setEnglishVisibility(enabled: boolean): void {
-  document.querySelectorAll<HTMLElement>('.english-only').forEach((el) => {
-    el.style.display = enabled ? '' : 'none'
-  })
-  toggleEnglishBtn.textContent = enabled ? 'English: On' : 'English: Off'
-  toggleEnglishBtn.classList.toggle('off', !enabled)
-}
-
-function setSympaVisibility(lang: 'de' | 'en', enabled: boolean): void {
-  if (lang === 'de') {
-    sympaFieldsDE.hidden = !enabled
-    simpleFieldsDE.hidden = enabled
-    toggleSympaDEBtn.textContent = enabled ? 'Sympa: On' : 'Sympa: Off'
-    toggleSympaDEBtn.classList.toggle('off', !enabled)
-  } else {
-    sympaFieldsEN.hidden = !enabled
-    simpleFieldsEN.hidden = enabled
-    toggleSympaENBtn.textContent = enabled ? 'Sympa: On' : 'Sympa: Off'
-    toggleSympaENBtn.classList.toggle('off', !enabled)
-  }
-}
-
-function applyState(state: PersistedState): void {
-  deTitleInput.value = state.deTitle
-  enTitleInput.value = state.enTitle
-  englishNoticeInput.value = state.englishNotice
-
-  deGreeting1Input.value = state.deGreeting1
-  deGreeting2Input.value = state.deGreeting2
-  deGreetingSimpleInput.value = state.deGreetingSimple
-  enGreeting1Input.value = state.enGreeting1
-  enGreeting2Input.value = state.enGreeting2
-  enGreetingSimpleInput.value = state.enGreetingSimple
-
-  sympaModeDE = state.sympaModeDE
-  sympaModeEN = state.sympaModeEN
-  setSympaVisibility('de', sympaModeDE)
-  setSympaVisibility('en', sympaModeEN)
-
-  deIntroMde.value(state.deIntro)
-  enIntroMde.value(state.enIntro)
-  deMainMde.value(state.deMain)
-  enMainMde.value(state.enMain)
-
-  deTocTitleInput.value = state.deTocTitle
-  enTocTitleInput.value = state.enTocTitle
-  setTocValues(deTocList, state.deToc)
-  setTocValues(enTocList, state.enToc)
-
-  deFinalGreeting1Input.value = state.deFinalGreeting1
-  deFinalGreeting2Input.value = state.deFinalGreeting2
-  enFinalGreeting1Input.value = state.enFinalGreeting1
-  enFinalGreeting2Input.value = state.enFinalGreeting2
-
-  footerAddressInput.value = state.footerAddress
-  footerEmailTextInput.value = state.footerEmailText
-  footerEmailHrefInput.value = state.footerEmailHref
-  footerMailinglistTextInput.value = state.footerMailinglistText
-  footerMailinglistHrefInput.value = state.footerMailinglistHref
-  footerUnsubscribeTextInput.value = state.footerUnsubscribeText
-  footerUnsubscribeLinkTextInput.value = state.footerUnsubscribeLinkText
-  footerUnsubscribeLinkHrefInput.value = state.footerUnsubscribeLinkHref
-
-  englishEnabled = state.englishEnabled
-  setEnglishVisibility(englishEnabled)
+// Pasting a URL over selected text turns it into a Markdown link.
+function linkOnPaste(cm: CodeMirror.Editor, e: ClipboardEvent): void {
+  const pasted = e.clipboardData?.getData('text/plain').trim() ?? ''
+  if (!cm.somethingSelected() || !/^(https?:\/\/|mailto:)\S+$/.test(pasted)) return
+  e.preventDefault()
+  cm.replaceSelection(`[${cm.getSelection()}](${pasted})`)
 }
 
 function initEasyMde(elementId: string): EasyMDE {
-  return new EasyMDE({
+  const mde = new EasyMDE({
     element: document.getElementById(elementId) as HTMLTextAreaElement,
     spellChecker: false,
     status: false,
     toolbar: [...EDITOR_TOOLBAR_OPTIONS],
   })
+  // closebrackets addon is imported above; EasyMDE has no option for it.
+  mde.codemirror.setOption('autoCloseBrackets' as keyof CodeMirror.EditorConfiguration, '()[]')
+  mde.codemirror.on('paste', linkOnPaste)
+  return mde
 }
 
 const HEADING_DEBOUNCE_MS = 700
-const H1_PATTERN = /^#(?!#)\s/m
-const H4_PLUS_PATTERN = /^#{4,6}\s/m
-const HEADING_HINT_TEXT =
-  'Only H2 (##) and H3 (###) headings are allowed here — please remove the H1 (#) or H4–H6 (####+) heading.'
+const H6_PATTERN = /^#{6}\s/m
 const COPY_EXPORT_BUTTON_IDS = [
   'copy-html-top', 'copy-html-bottom', 'export-html-top', 'export-html-bottom',
+  'export-pdf-top', 'export-pdf-bottom',
 ]
 
-// Editors that currently contain an invalid heading. Drives both the yellow
-// copy/export buttons and the ignorable confirm dialog on those buttons.
+// Editors that contain an H6. Drives the yellow buttons and the confirm dialog.
 const editorsWithWarning = new Set<EasyMDE>()
-
-// One persistent hint element per editor, created lazily on first check and
-// shown/hidden as the warning state changes.
 const headingHints = new WeakMap<EasyMDE, HTMLElement>()
 
 function headingHintFor(mde: EasyMDE): HTMLElement {
@@ -568,10 +508,8 @@ function headingHintFor(mde: EasyMDE): HTMLElement {
   if (hint) return hint
   hint = document.createElement('p')
   hint.className = 'heading-warning-hint'
-  hint.textContent = HEADING_HINT_TEXT
+  hint.textContent = 'H6 (######) is not supported — it will be exported as H5 (#####).'
   hint.hidden = true
-  // The CodeMirror wrapper lives inside EasyMDE's container; drop the hint
-  // right after that container so it sits below the editor box.
   const wrapper = mde.codemirror.getWrapperElement()
   const container = wrapper.closest('.EasyMDEContainer') ?? wrapper
   container.parentElement?.insertBefore(hint, container.nextSibling)
@@ -579,35 +517,23 @@ function headingHintFor(mde: EasyMDE): HTMLElement {
   return hint
 }
 
-function updateWarningButtons(): void {
-  const hasWarning = editorsWithWarning.size > 0
+function checkHeadings(mde: EasyMDE): void {
+  const invalid = H6_PATTERN.test(mde.value())
+  mde.codemirror.getWrapperElement().classList.toggle('heading-warning', invalid)
+  headingHintFor(mde).hidden = !invalid
+  if (invalid) editorsWithWarning.add(mde)
+  else editorsWithWarning.delete(mde)
   for (const id of COPY_EXPORT_BUTTON_IDS) {
-    $<HTMLButtonElement>(id).classList.toggle('has-warning', hasWarning)
+    $<HTMLButtonElement>(id).classList.toggle('has-warning', editorsWithWarning.size > 0)
   }
 }
 
-function checkHeadings(mde: EasyMDE): void {
-  const content = mde.value()
-  const hasInvalidHeading = H1_PATTERN.test(content) || H4_PLUS_PATTERN.test(content)
-  const wrapper = mde.codemirror.getWrapperElement()
-  wrapper.classList.toggle('heading-warning', hasInvalidHeading)
-  headingHintFor(mde).hidden = !hasInvalidHeading
-
-  if (hasInvalidHeading) editorsWithWarning.add(mde)
-  else editorsWithWarning.delete(mde)
-  updateWarningButtons()
-}
-
-// Copy/export still work with an invalid heading present, but warn first so the
-// user can knowingly proceed (e.g. the heading is intentional).
 function confirmIfHeadingWarning(): boolean {
   if (editorsWithWarning.size === 0) return true
-  return confirm(
-    'One or more text boxes contain an invalid heading — only H2 (##) and H3 (###) ' +
-      'are allowed in the email body. The newsletter may not render correctly.\n\n' +
-      'Continue anyway?'
-  )
+  return confirm('A text box contains an H6 heading (######). It will be exported as H5.\n\nContinue anyway?')
 }
+
+// --- Buttons ------------------------------------------------------------------
 
 function showCopyFeedback(button: HTMLButtonElement): void {
   const original = button.textContent
@@ -621,21 +547,51 @@ function showCopyFeedback(button: HTMLButtonElement): void {
 
 async function copyHtml(button: HTMLButtonElement): Promise<void> {
   if (!confirmIfHeadingWarning()) return
-  const html = assembleHtml(collectState())
-  await navigator.clipboard.writeText(html)
+  await navigator.clipboard.writeText(assembleHtml(collectState()))
   showCopyFeedback(button)
+}
+
+function download(content: string, type: string, filename: string): void {
+  const url = URL.createObjectURL(new Blob([content], { type }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
 }
 
 function exportHtml(): void {
   if (!confirmIfHeadingWarning()) return
-  const html = assembleHtml(collectState())
-  const blob = new Blob([html], { type: 'text/html' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'asta-newsletter.html'
-  a.click()
-  URL.revokeObjectURL(url)
+  download(assembleHtml(collectState()), 'text/html', 'asta-mail.html')
+}
+
+const PDF_WIDTH_PX = 420 // roughly a phone screen
+
+// Prints the mail at phone width as one long page: render it in a hidden
+// iframe, measure its height, then set the @page size from that.
+// Print layout comes out ~5–8% taller than screen layout (measured in Chrome),
+// so the page gets 20% + 100px headroom; the extra shows as grey mail background.
+// ponytail: relies on @page size support (Chrome, Firefox); Safari may still split pages.
+function exportPdf(): void {
+  if (!confirmIfHeadingWarning()) return
+  const frame = document.createElement('iframe')
+  frame.style.cssText = `position:fixed; left:-10000px; top:0; width:${PDF_WIDTH_PX}px; height:100px; border:0;`
+  frame.addEventListener('load', () => {
+    const win = frame.contentWindow
+    const doc = frame.contentDocument
+    if (!win || !doc) return
+    const height = Math.ceil(doc.documentElement.scrollHeight * 1.2) + 100
+    const style = doc.createElement('style')
+    style.textContent =
+      `@page { size: ${PDF_WIDTH_PX}px ${height}px; margin: 0; } ` +
+      `html, body { background: #f3f3f3; -webkit-print-color-adjust: exact; print-color-adjust: exact; }`
+    doc.head.appendChild(style)
+    win.addEventListener('afterprint', () => frame.remove())
+    win.focus()
+    win.print()
+  }, { once: true })
+  frame.srcdoc = assembleHtml(collectState())
+  document.body.appendChild(frame)
 }
 
 const draftFeedback = $<HTMLParagraphElement>('draft-feedback')
@@ -651,25 +607,13 @@ function showDraftFeedback(message: string, isError = false): void {
   }, 3000)
 }
 
-// Export/import the same state shape localStorage already persists, but as a
-// portable file so a draft can be shared or backed up outside the browser.
 function exportDraft(): void {
-  const json = JSON.stringify(collectState(), null, 2)
-  const blob = new Blob([json], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'asta-newsletter-draft.json'
-  a.click()
-  URL.revokeObjectURL(url)
+  download(JSON.stringify(collectState(), null, 2), 'application/json', 'asta-mail-draft.json')
 }
 
 async function importDraft(file: File): Promise<void> {
   try {
-    const parsed = JSON.parse(await file.text())
-    // Merge over defaults so older/newer drafts with missing/extra fields still load.
-    applyState({ ...defaultState(), ...parsed })
-    for (const mde of [deIntroMde, enIntroMde, deMainMde, enMainMde]) checkHeadings(mde)
+    applyState(normalizeDraft(JSON.parse(await file.text())))
     updatePreview()
     showDraftFeedback('Draft imported.')
   } catch {
@@ -683,14 +627,28 @@ function renderSiteFooterNote(): void {
   const repo = `<a href="${__APP_REPO_URL__}" target="_blank" rel="noopener">${__APP_REPO_URL__.replace('https://', '')}</a>`
   note.innerHTML =
     `Built in ${__APP_CREATED__} by ${__APP_AUTHOR__} for the AStA Uni Bonn. ` +
+    `All rights reserved: the AStA logo and corporate design belong to the AStA Uni Bonn. ` +
+    `Use only with permission of the AStA. ` +
     `Source: ${repo}. Questions or feedback? Reach out at ${email}.`
 }
 
 function resetAll(): void {
   if (!confirm('Reset all fields and clear saved data?')) return
   localStorage.removeItem(STORAGE_KEY)
-  applyState(defaultState())
-  for (const mde of [deIntroMde, enIntroMde, deMainMde, enMainMde]) checkHeadings(mde)
+  applyState(presetDraft('newsletter'))
+  updatePreview()
+}
+
+function loadPreset(): void {
+  const name = presetSelect.value
+  presetSelect.value = ''
+  if (!name) return
+  const ok = confirm(
+    `Replace all fields with the "${PRESETS[name].label}" mail type?\n\n` +
+      'Your current text will be lost — use Export Draft first if you want to keep it.'
+  )
+  if (!ok) return
+  applyState(presetDraft(name))
   updatePreview()
 }
 
@@ -700,7 +658,7 @@ function init(): void {
   deMainMde = initEasyMde('de-main')
   enMainMde = initEasyMde('en-main')
 
-  for (const mde of [deIntroMde, enIntroMde, deMainMde, enMainMde]) {
+  for (const mde of allEditors()) {
     const scheduleHeadingCheck = debounce(() => checkHeadings(mde), HEADING_DEBOUNCE_MS)
     mde.codemirror.on('change', () => {
       scheduleUpdate()
@@ -708,26 +666,27 @@ function init(): void {
     })
   }
 
-  const plainTextInputs = [
+  const plainInputs = [
     deTitleInput, enTitleInput, englishNoticeInput,
     deGreeting1Input, deGreeting2Input, deGreetingSimpleInput,
     enGreeting1Input, enGreeting2Input, enGreetingSimpleInput,
     deTocTitleInput, enTocTitleInput,
     deFinalGreeting1Input, deFinalGreeting2Input, enFinalGreeting1Input, enFinalGreeting2Input,
-    footerAddressInput, footerEmailTextInput, footerEmailHrefInput,
-    footerMailinglistTextInput, footerMailinglistHrefInput,
-    footerUnsubscribeTextInput, footerUnsubscribeLinkTextInput, footerUnsubscribeLinkHrefInput,
   ]
-  for (const input of plainTextInputs) {
-    input.addEventListener('input', scheduleUpdate)
-  }
+  for (const input of plainInputs) input.addEventListener('input', scheduleUpdate)
+  signOffPositionSelect.addEventListener('change', scheduleUpdate)
 
-  deTocAddBtn.addEventListener('click', () => {
-    createTocRow(deTocList, 'item')
+  $<HTMLButtonElement>('de-toc-add').addEventListener('click', () => {
+    appendRow(deTocList, [textInput('')]).querySelector('input')?.focus()
     scheduleUpdate()
   })
-  enTocAddBtn.addEventListener('click', () => {
-    createTocRow(enTocList, 'item')
+  $<HTMLButtonElement>('en-toc-add').addEventListener('click', () => {
+    appendRow(enTocList, [textInput('')]).querySelector('input')?.focus()
+    scheduleUpdate()
+  })
+  $<HTMLButtonElement>('footer-add').addEventListener('click', () => {
+    appendFooterRow({ type: footerAddType.value as FooterBlockType, text: '', url: '' })
+    footerList.lastElementChild?.querySelector<HTMLElement>('[data-field="text"]')?.focus()
     scheduleUpdate()
   })
 
@@ -736,7 +695,11 @@ function init(): void {
     setEnglishVisibility(englishEnabled)
     scheduleUpdate()
   })
-
+  toggleTocBtn.addEventListener('click', () => {
+    tocEnabled = !tocEnabled
+    setTocVisibility(tocEnabled)
+    scheduleUpdate()
+  })
   toggleSympaDEBtn.addEventListener('click', () => {
     sympaModeDE = !sympaModeDE
     setSympaVisibility('de', sympaModeDE)
@@ -748,16 +711,18 @@ function init(): void {
     scheduleUpdate()
   })
 
-  $<HTMLButtonElement>('copy-html-top').addEventListener('click', (e) =>
-    copyHtml(e.currentTarget as HTMLButtonElement)
-  )
-  $<HTMLButtonElement>('copy-html-bottom').addEventListener('click', (e) =>
-    copyHtml(e.currentTarget as HTMLButtonElement)
-  )
-  $<HTMLButtonElement>('export-html-top').addEventListener('click', exportHtml)
-  $<HTMLButtonElement>('export-html-bottom').addEventListener('click', exportHtml)
+  for (const where of ['top', 'bottom']) {
+    $<HTMLButtonElement>(`copy-html-${where}`).addEventListener('click', (e) =>
+      copyHtml(e.currentTarget as HTMLButtonElement)
+    )
+    $<HTMLButtonElement>(`export-html-${where}`).addEventListener('click', exportHtml)
+    $<HTMLButtonElement>(`export-pdf-${where}`).addEventListener('click', exportPdf)
+  }
   $<HTMLButtonElement>('reset-all-top').addEventListener('click', resetAll)
   $<HTMLButtonElement>('reset-all').addEventListener('click', resetAll)
+
+  for (const [name, { label }] of Object.entries(PRESETS)) presetSelect.add(new Option(label, name))
+  presetSelect.addEventListener('change', loadPreset)
 
   const importDraftFile = $<HTMLInputElement>('import-draft-file')
   $<HTMLButtonElement>('export-draft').addEventListener('click', exportDraft)
@@ -768,13 +733,13 @@ function init(): void {
     importDraftFile.value = '' // allow re-importing the same file name
   })
 
-  // Re-evaluate the iframe height when crossing the mobile/desktop breakpoint.
   MOBILE_QUERY.addEventListener('change', updatePreview)
 
-  renderSiteFooterNote()
+  // First visit: show the sending instructions open.
+  if (!localStorage.getItem(STORAGE_KEY)) $<HTMLDetailsElement>('send-instructions').open = true
 
+  renderSiteFooterNote()
   applyState(loadState())
-  for (const mde of [deIntroMde, enIntroMde, deMainMde, enMainMde]) checkHeadings(mde)
   updatePreview()
 }
 

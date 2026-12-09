@@ -142,19 +142,6 @@ input[type='text'] {
   font-size: 14px;
 }
 
-/* The footer address is a plain <textarea>; match the text-input styling and
-   let the user grow it vertically. (The four EasyMDE editors are styled by
-   EasyMDE itself, so this only affects the footer address box.) */
-.lang-pair textarea {
-  width: 100%;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  font-size: 14px;
-  font-family: inherit;
-  resize: vertical;
-}
-
 .button-row {
   display: flex;
   gap: 8px;
@@ -190,21 +177,119 @@ input[type='text'] {
   gap: 6px;
 }
 
-.toc-row {
+.list-row {
   display: flex;
   gap: 6px;
+  align-items: flex-start;
 }
 
-.toc-row input[type='text'] {
+.list-row-body {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
-.toc-row button {
+.list-row > button {
   border: 1px solid var(--border);
   background: #fff;
   border-radius: 4px;
   cursor: pointer;
   padding: 0 10px;
+  height: 31px;
+}
+
+.list-row > button:hover {
+  background: #f4f4f4;
+}
+
+.list-row textarea {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 14px;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.block-type {
+  font-size: 11px;
+  font-weight: bold;
+  color: var(--asta-red);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.footer-add {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.footer-add .toc-add {
+  margin-top: 0;
+}
+
+select {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 14px;
+  background: #fff;
+}
+
+.lang-pair select {
+  width: 100%;
+}
+
+.button-row .preset-label {
+  align-self: center;
+  font-weight: bold;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.button-row select {
+  flex: 1;
+}
+
+/* Sending instructions: a prominent box at the very top. */
+.send-instructions {
+  border: 2px solid var(--asta-red);
+  border-radius: 6px;
+  background: #fff;
+  font-size: 14px;
+}
+
+.send-instructions summary {
+  cursor: pointer;
+  padding: 10px 12px;
+  font-weight: bold;
+  color: #fff;
+  background: var(--asta-red);
+}
+
+.send-instructions[open] summary {
+  border-bottom: 2px solid var(--asta-red);
+}
+
+.send-instructions ol {
+  margin: 10px 12px 12px;
+  padding-left: 20px;
+}
+
+.send-instructions li {
+  margin: 4px 0;
+}
+
+.send-instructions code,
+.send-instructions kbd {
+  background: #eee;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 12px;
 }
 
 .toc-add {
@@ -265,8 +350,8 @@ input[type='text'] {
   outline: 2px solid #e6b800;
 }
 
-/* Yellow hint shown directly below an editor box whose content breaks the
-   H2/H3-only rule (toggled via [hidden] in main.ts). */
+/* Yellow hint shown directly below an editor box that contains an H6
+   (toggled via [hidden] in main.ts). */
 .heading-warning-hint {
   margin: 6px 0 0;
   font-size: 13px;

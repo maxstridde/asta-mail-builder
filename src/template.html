@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <meta name="color-scheme" content="light">
         <meta name="supported-color-schemes" content="light">
-        <title>AStA Uni Bonn – Newsletter</title>
+        <title>AStA Uni Bonn</title>
         <style> 
             body {
             margin: 0 !important;
@@ -28,14 +28,18 @@
             margin-bottom: 5px !important;
             }
             h3 {
-            font-size: 18px !important;
+            font-size: 20px !important;
             color: #85152A !important;
             margin-bottom: 5px !important;
             }
             h4 {
             font-size: 18px !important;
             color: #85152A !important;
-            margin-top: 5px !important;
+            margin-bottom: 5px !important;
+            }
+            h5, h6 {
+            font-size: 16px !important;
+            color: #85152A !important;
             margin-bottom: 5px !important;
             }
             ul, li {
@@ -101,12 +105,10 @@
             style="margin:0; padding: 0; background-color: #f3f3f3">
             <tr>
                 <td align="center" style="margin:0; padding: 0;">
-                    <!-- Header -->
                     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#85152A"
                         style="background-color:#85152A; color:#ffffff; margin:0;">
                         <tr>
                             <td align="center" style="padding:30px 10px;">
-                                <!-- Base64 Logo in this img-tag, wrapped in a fixed-width table so Thunderbird keeps the 300px cap (it strips max-width off a bare <img>) -->
                                 <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" width="300" style="width:300px; max-width:300px; margin:0 auto;">
                                     <tr>
                                         <td align="center" style="padding:0;">
@@ -120,109 +122,25 @@
                             </td>
                         </tr>
                     </table>
-                    <!-- Stripe -->
                     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#b03c51"
                         style="background-color:#b03c51; height:5px;">
                         <tr>
                             <td></td>
                         </tr>
                     </table>
-                    <!-- Main Content -->
                     <table role="presentation" class="main" width="90%" cellspacing="0" cellpadding="0" align="center" bgcolor="#ffffff"
                         style="max-width:600px; background-color:#ffffff; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.1); margin:40px auto;">
                         <tr>
                             <td class="content" style="padding:30px; font-size:15px; line-height:1.6;">
-                                <!-- EDIT EnglishNotice --><p style="text-align: right; font-size: 12px; margin-top: 0; margin-bottom: 0;"><em><!-- EDIT --></em></p><!-- EnglishNotice End -->
-                                <h1 style="color:#85152A; font-size:26px; margin-bottom:10px;"><!-- EDIT Title --><!-- EDIT --><!-- Title End --></h1>
-                                <!-- EDIT optional Greeting -->
-                                <p>[% IF user.gecos -%] Hallo [% user.gecos %], [%~ ELSE -%] Hallo![%~ END -%]</p>
-                                <!-- EDIT Introduction -->
-                                <!-- EDIT -->
-                                <!-- Introduction End -->
-                                <!-- Table of Contents-->
-                                <table role="presentation" class="content-box" width="100%" cellspacing="0" cellpadding="0"
-                                    style="margin-top:30px; background-color:#eeeeee; border-left: 5px solid #85152A;">
-                                    <tr>
-                                        <td style="padding:5px 15px 5px 15px; font-size:14px;">
-                                            <!-- EDIT optinal title of table of contents-->
-                                            <h4 style="font-size:18px; color:#85152A; margin-top:5px; margin-bottom:5px;"><!-- EDIT TocTitleDE --><!-- EDIT --><!-- TocTitleDE End --></h4>
-                                            <!-- EDIT ordered List / unordered List of table of contents -->
-                                            <ol style="margin-top:0; padding-left:20px;">
-                                                <li>item 1</li>
-                                                <li>item 2</li>
-                                                <li>item 3</li>
-                                            </ol>
-                                            <!-- End of List-->
-                                        </td>
-                                    </tr>
-                                </table>
-                                <!-- EDIT Main Content -->
-                                <!-- EDIT -->
-                                <!-- Main Content End-->
-                                <!-- Greeting 2  -->
-                                <p style="margin-top:30px; margin-bottom: 0;"><!-- EDIT FinalGreetingDE1 --><!-- EDIT --><!-- FinalGreetingDE1 End --></p>
-                                <p style="margin-top: 0; margin-bottom: 0;"><!-- EDIT FinalGreetingDE2 --><!-- EDIT --><!-- FinalGreetingDE2 End --></p>
-                                <!-- ENGLISH BLOCK START -->
-                                <!-- Line   -->
-                                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#85152A"
-                                    style="background-color:#85152A; height:10px; margin-top: 20px; margin-bottom: 20px;">
-                                    <tr>
-                                        <td></td>
-                                    </tr>
-                                </table>
-                                <!-- Line End   -->
-                                <!-- English Content Start -->
-                                <h1 style="color:#85152A; font-size:26px; margin-bottom:10px;"><!-- EDIT TitleEN --><!-- EDIT --><!-- TitleEN End --></h1>
-                                <!-- EDIT optional Greeting English  -->
-                                <p>[% IF user.gecos -%] Hello [% user.gecos %], [%~ ELSE -%] Hello![%~ END -%]</p>
-                                <!-- EDIT Introduction  -->
-                                <!-- EDIT -->
-                                <!-- Introduction End   -->
-                                <!-- Table of Contents   -->
-                                <table role="presentation" class="content-box" width="100%" cellspacing="0" cellpadding="0"
-                                    style="margin-top:30px; background-color:#eeeeee; border-left: 5px solid #85152A;">
-                                    <tr>
-                                        <td style="padding:5px 15px 5px 15px; font-size:14px;">
-                                            <!-- EDIT optinal title of table of contents   -->
-                                            <h4 style="font-size:18px; color:#85152A; margin-top:5px; margin-bottom:5px;"><!-- EDIT TocTitleEN --><!-- EDIT --><!-- TocTitleEN End --></h4>
-                                            <!-- EDIT ordered List / unordered List of table of contents   -->
-                                            <ol style="margin-top:0; padding-left:20px;">
-                                                <li>item 1</li>
-                                                <li>item 2</li>
-                                                <li>item 3</li>
-                                            </ol>
-                                            <!-- End of List-->
-                                        </td>
-                                    </tr>
-                                </table>
-                                <!-- EDIT Main Content -->
-                                <!-- EDIT -->
-                                <!-- Main Content End-->
-                                <!-- Greeting 2 -->
-                                <p style="margin-top:30px; margin-bottom: 0;"><!-- EDIT FinalGreetingEN1 --><!-- EDIT --><!-- FinalGreetingEN1 End --></p>
-                                <p style="margin-top: 0; margin-bottom: 0;"><!-- EDIT FinalGreetingEN2 --><!-- EDIT --><!-- FinalGreetingEN2 End --></p>
-                                <!-- ENGLISH BLOCK END -->
+{{CONTENT}}
                             </td>
                         </tr>
                     </table>
-                    <!-- Footer -->
                     <table role="presentation" class="footer" width="100%" cellspacing="0" cellpadding="0" bgcolor="#111111"
                         style="background-color:#111111; color:#cccccc; text-align:center; margin-top:20px;">
                         <tr>
                             <td style="padding:20px; font-size:13px;">
-                                <p style="margin:0; color: #cccccc;"><!-- EDIT FooterAddress --><!-- EDIT --><!-- FooterAddress End --></p>
-                                <p>
-                                    <a href="{{FOOTER_EMAIL_HREF}}"
-                                        class="footer-link" style="color:#cccccc; text-decoration: underline;"><!-- EDIT FooterEmailText --><!-- EDIT --><!-- FooterEmailText End --></a>
-                                </p>
-                                <p style="margin-top:10px; color: #cccccc;">
-                                    <a href="{{FOOTER_MAILINGLIST_HREF}}"
-                                        class="footer-link" style="color: #cccccc; text-decoration: underline;"><!-- EDIT FooterMailinglistText --><!-- EDIT --><!-- FooterMailinglistText End --></a>
-                                </p>
-                                <p style="margin-top:10px; color: #cccccc;">
-                                    <!-- EDIT FooterUnsubscribeText --><!-- EDIT --><!-- FooterUnsubscribeText End --><br>
-                                    <!-- EDIT FooterUnsubscribeLink --><!-- EDIT --><!-- FooterUnsubscribeLink End -->
-                                </p>
+{{FOOTER}}
                             </td>
                         </tr>
                     </table>
