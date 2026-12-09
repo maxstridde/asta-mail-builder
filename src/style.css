@@ -251,7 +251,8 @@ select {
   white-space: nowrap;
 }
 
-.button-row select {
+.button-row select,
+.button-row input {
   flex: 1;
 }
 

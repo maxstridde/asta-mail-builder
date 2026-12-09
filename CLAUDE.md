@@ -100,6 +100,7 @@ Two-column layout: left panel = all inputs, right panel = live preview iframe. S
 - Copy HTML / Export .html / Export PDF / Reset buttons
 - Markdown hints (headings H1–H5, links)
 - "Start from" preset `<select id="preset">`
+- "Draft name" `<input id="draft-name">`
 - English toggle + Export Draft + Import Draft (+ hidden file input, `#draft-feedback`)
 - Greeting (`<details>`: titles, English notice, Sympa toggle + greetings per language)
 - Introduction (DE + EN EasyMDE)
@@ -113,7 +114,7 @@ Two-column layout: left panel = all inputs, right panel = live preview iframe. S
 
 ## State: the Draft
 
-`Draft` (in `src/presets.ts`) is the single state shape: used by localStorage (key `asta-mail-builder`), Export/Import Draft, and presets. Fields: titles, English notice, `sympaModeDE/EN` + greetings, intros, `tocEnabled`, ToC titles + `deToc`/`enToc` (string arrays) + `tocMarkdown` and `deTocMd`/`enTocMd` (both kept, `tocMarkdown` picks which one renders), mains, `signOffPosition` (`'afterIntro' | 'end'`), `de/enFinalGreeting1/2`, `footer: FooterBlock[]`, `englishEnabled`.
+`Draft` (in `src/presets.ts`) is the single state shape: used by localStorage (key `asta-mail-builder`), Export/Import Draft, and presets. Fields: titles, English notice, `sympaModeDE/EN` + greetings, intros, `tocEnabled`, ToC titles + `deToc`/`enToc` (string arrays) + `tocMarkdown` and `deTocMd`/`enTocMd` (both kept, `tocMarkdown` picks which one renders), mains, `signOffPosition` (`'afterIntro' | 'end'`), `de/enFinalGreeting1/2`, `footer: FooterBlock[]`, `englishEnabled`, `draftName` (empty in every preset).
 
 `FooterBlock = { type: 'text' | 'link' | 'email' | 'phone', text, url }` (`url` only for links; email → `mailto:text`, phone → `tel:` + digits/`+`; text keeps line breaks).
 
@@ -169,9 +170,10 @@ The ToC title is a bold 18px `<p>`, not a heading, so it never matches a body he
 ## Buttons
 
 - **Copy HTML**: clipboard, "Copied!" for 1.5 s
-- **Export .html**: downloads `asta-mail.html`
+- **File names** come from the Draft name (`fileBaseName()`: characters file systems reject become `-`); without a name: `asta-mail.html`, `asta-mail-draft.json`, `asta-mail.pdf`. The PDF name comes from the print frame's `<title>`, which is set to the same base name.
+- **Export .html**: downloads `<name>.html`
 - **Export PDF**: renders the mail in a hidden 420 px iframe, forces the template's `max-width:600px` rules (Chrome ignores that media query when printing), sets `@page { size: 420px <height> }` with height = content × 1.03 + 20 px, and calls `print()`. The frame's background is the footer black, so the safety margin reads as footer, not as a gap. One long page in Chrome/Firefox; Safari may split pages.
-- **Export / Import Draft**: `asta-mail-draft.json`; import goes through `normalizeDraft`, parse errors show in `#draft-feedback`.
+- **Export / Import Draft**: `<name>.json`; import goes through `normalizeDraft`, parse errors show in `#draft-feedback`.
 - **Reset / Clear all**: confirm, clear localStorage, apply the newsletter preset
 - **English / Sympa / ToC toggles**: pill buttons (`setToggle`), state kept in module variables, field values kept when off
 

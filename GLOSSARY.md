@@ -12,6 +12,10 @@ _Avoid_: template (that word means the HTML template), mode
 The complete set of field values of one email, exported and imported as a JSON file.
 _Avoid_: savestring, save file, state
 
+**Draft name**:
+The title the user gives the Draft they are working on, e.g. "Newsletter Dezember 2026". Exported files are named after it.
+_Avoid_: version title, file name
+
 **Table of contents (ToC)**:
 The box near the top of the email that lists its Topics.
 

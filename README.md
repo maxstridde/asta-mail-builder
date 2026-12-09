@@ -22,7 +22,8 @@ Details:
 - **Sign-off:** at the end of the mail or right after the introduction.
 - **Footer:** a list of blocks (text, link, email, phone) you can add, remove and reorder with ↑/↓.
 - **English: On/Off** includes or drops the English half; your English text is kept either way.
-- **Drafts:** edits are auto-saved in your browser. **Export Draft** downloads all fields as a JSON file (`asta-mail-draft.json`), **Import Draft** loads one back. Drafts from older versions are converted automatically.
+- **Draft name:** give the mail you're working on a name (e.g. "Newsletter Dezember 2026"); exported Drafts, HTML files and PDFs are named after it.
+- **Drafts:** edits are auto-saved in your browser. **Export Draft** downloads all fields as a JSON file, **Import Draft** loads one back. Drafts from older versions are converted automatically.
 - **Reset / Clear all** goes back to the newsletter defaults.
 
 ## Development

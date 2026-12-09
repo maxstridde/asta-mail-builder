@@ -42,6 +42,7 @@ export interface Draft {
   enFinalGreeting2: string
   footer: FooterBlock[]
   englishEnabled: boolean
+  draftName: string
 }
 
 const ASTA_ADDRESS = 'AStA Universität Bonn\nNassestraße 9\n53115 Bonn'
@@ -87,6 +88,7 @@ const newsletter: Draft = {
     { type: 'email', text: 'asta-newsletter-unsubscribe@listen.uni-bonn.de', url: '' },
   ],
   englishEnabled: true,
+  draftName: '',
 }
 
 const chair: Draft = {
@@ -142,6 +144,7 @@ const blank: Draft = {
   enFinalGreeting2: '',
   footer: [],
   englishEnabled: true,
+  draftName: '',
 }
 
 export const PRESETS: Record<string, { label: string; draft: Draft }> = {

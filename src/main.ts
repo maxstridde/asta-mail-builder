@@ -217,6 +217,7 @@ const footerAddType = $<HTMLSelectElement>('footer-add-type')
 
 const toggleEnglishBtn = $<HTMLButtonElement>('toggle-english')
 const presetSelect = $<HTMLSelectElement>('preset')
+const draftNameInput = $<HTMLInputElement>('draft-name')
 const previewIframe = $<HTMLIFrameElement>('preview')
 
 let deIntroMde: EasyMDE
@@ -359,6 +360,7 @@ function collectState(): Draft {
     enFinalGreeting2: enFinalGreeting2Input.value,
     footer: getFooterBlocks(),
     englishEnabled,
+    draftName: draftNameInput.value,
   }
 }
 
@@ -398,6 +400,7 @@ function setTocMarkdownVisibility(on: boolean): void {
 }
 
 function applyState(d: Draft): void {
+  draftNameInput.value = d.draftName
   deTitleInput.value = d.deTitle
   enTitleInput.value = d.enTitle
   englishNoticeInput.value = d.englishNotice
@@ -581,6 +584,11 @@ async function copyHtml(button: HTMLButtonElement): Promise<void> {
   showCopyFeedback(button)
 }
 
+// File name from the Draft name, minus characters file systems reject.
+function fileBaseName(fallback = 'asta-mail'): string {
+  return draftNameInput.value.replace(/[\\/:*?"<>|\x00-\x1f]+/g, '-').trim() || fallback
+}
+
 function download(content: string, type: string, filename: string): void {
   const url = URL.createObjectURL(new Blob([content], { type }))
   const a = document.createElement('a')
@@ -592,7 +600,7 @@ function download(content: string, type: string, filename: string): void {
 
 function exportHtml(): void {
   if (!confirmIfHeadingWarning()) return
-  download(assembleHtml(collectState()), 'text/html', 'asta-mail.html')
+  download(assembleHtml(collectState()), 'text/html', `${fileBaseName()}.html`)
 }
 
 const PDF_WIDTH_PX = 420 // roughly a phone screen
@@ -618,6 +626,7 @@ function exportPdf(): void {
       // Footer black below the mail: the safety margin reads as footer, not as a gap.
       `html, body { background: #111111 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }`
     doc.head.appendChild(style)
+    doc.title = fileBaseName() // browsers name the PDF after the printed page's title
     const height = Math.ceil(doc.documentElement.scrollHeight * 1.03) + 20
     style.textContent += ` @page { size: ${PDF_WIDTH_PX}px ${height}px; margin: 0; }`
     win.addEventListener('afterprint', () => frame.remove())
@@ -642,7 +651,7 @@ function showDraftFeedback(message: string, isError = false): void {
 }
 
 function exportDraft(): void {
-  download(JSON.stringify(collectState(), null, 2), 'application/json', 'asta-mail-draft.json')
+  download(JSON.stringify(collectState(), null, 2), 'application/json', `${fileBaseName('asta-mail-draft')}.json`)
 }
 
 async function importDraft(file: File): Promise<void> {
@@ -706,7 +715,7 @@ function init(): void {
     deTitleInput, enTitleInput, englishNoticeInput,
     deGreeting1Input, deGreeting2Input, deGreetingSimpleInput,
     enGreeting1Input, enGreeting2Input, enGreetingSimpleInput,
-    deTocTitleInput, enTocTitleInput,
+    deTocTitleInput, enTocTitleInput, draftNameInput,
     deFinalGreeting1Input, deFinalGreeting2Input, enFinalGreeting1Input, enFinalGreeting2Input,
   ]
   for (const input of plainInputs) input.addEventListener('input', scheduleUpdate)
