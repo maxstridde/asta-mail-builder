@@ -41,7 +41,7 @@ export interface Draft {
   englishEnabled: boolean
 }
 
-const ASTA_ADDRESS = 'AStA Universität Bonn\nEndenicher Allee 19 (Container)\n53115 Bonn'
+const ASTA_ADDRESS = 'AStA Universität Bonn\nNassestraße 9\n53113 Bonn'
 const topics = () => ['Thema 1', 'Thema 2', 'Thema 3']
 const enTopics = () => ['Topic 1', 'Topic 2', 'Topic 3']
 
