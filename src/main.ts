@@ -1,6 +1,8 @@
 import EasyMDE from 'easymde'
 import { marked } from 'marked'
 import 'easymde/dist/easymde.min.css'
+// Toolbar icons bundled; EasyMDE would otherwise load them from a CDN (privacy, offline).
+import 'font-awesome/css/font-awesome.min.css'
 import 'codemirror/addon/edit/closebrackets.js'
 import templateHtml from './template.html?raw'
 import './style.css'
@@ -516,6 +518,7 @@ function initEasyMde(elementId: string): EasyMDE {
   const mde = new EasyMDE({
     element: document.getElementById(elementId) as HTMLTextAreaElement,
     spellChecker: false,
+    autoDownloadFontAwesome: false,
     status: false,
     toolbar: [...EDITOR_TOOLBAR_OPTIONS],
   })
