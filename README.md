@@ -1,6 +1,6 @@
 # AStA Mail Builder
 
-A small browser-based tool for writing AStA Uni Bonn newsletter content in Markdown and exporting it as a ready-to-send HTML email in the AStA corporate template. No backend, no accounts — everything runs client-side and is saved to `localStorage`.
+A small browser-based tool for writing AStA Uni Bonn emails (the monthly newsletter, the chair's mail to all students, …) in Markdown and exporting it as a ready-to-send HTML email in the AStA corporate template. No backend, no accounts — everything runs client-side and is saved to `localStorage`.
 
 Live app: deployed automatically to GitHub Pages on every push to `main`.
 
@@ -8,20 +8,22 @@ Live app: deployed automatically to GitHub Pages on every push to `main`.
 
 ## Usage
 
-1. Fill in the German and English content side by side, section by section: Greeting (incl. title), Introduction, Table of Contents, Main Text, Final Greeting, and Footer. Markdown is supported in the rich-text fields.
-2. Watch the live preview on the right update as you type.
-3. Click **Copy HTML** to copy the assembled email to the clipboard, or **Export .html** to download it as a file.
-4. Paste the result into Sympa (or any mailing tool) as the message body.
+1. Pick a mail type under **Start from** (Newsletter, Mail to all students, Blank). It fills every field with that type's defaults.
+2. Fill in the German and English content section by section: Greeting (incl. title), Introduction, Table of Contents, Main Text, Final Greeting (sign-off) and Footer. The rich-text fields take Markdown.
+3. Watch the live preview on the right update as you type.
+4. Click **Copy HTML** and follow **How to send the mail** at the top of the page (Thunderbird + the *HTML Source Editor* add-on). **Export .html** downloads the mail as a file, **Export PDF** opens the print dialog for a phone-width, single-page PDF.
 
-The greeting fields keep the real Sympa personalization logic intact — `[% IF user.gecos %] … [% ELSE %] … [% END %]` — so each recipient still gets their own name (or the fallback greeting) at send time. Only the wording around the name placeholder is editable, not the conditional itself.
+Details:
 
-Use the **English: On/Off** toggle to include or drop the English half of the newsletter (and its divider bar) from the output entirely — toggling back on restores any English content you'd already typed.
-
-Your edits are auto-saved to the browser's `localStorage`, but that never leaves your machine. To back up a draft or hand it to someone else, use **Export Draft** to download a `asta-newsletter-draft.json` file, and **Import Draft** to load one back in later. (This is independent of the HTML export — a draft is the editable source, the HTML is the finished email.)
-
-Markdown editors only support **H2 (`##`)** and **H3 (`###`)** headings — H1 is reserved for the newsletter title. Typing an H1 or H4+ heading outlines that editor yellow as a warning. The `image` and `check-list` toolbar buttons are intentionally disabled (no image uploads, not useful for email markdown); re-enable either by editing `EDITOR_TOOLBAR_OPTIONS` in `src/main.ts`.
-
-Use **Reset / Clear all** to wipe saved content and start over.
+- **Headings:** `#` to `#####` (H1–H5). In the mail every heading becomes one level smaller, so the title stays the only main heading. H6 is not supported; it is flagged yellow and exported as H5.
+- **Links:** `[text](https://…)`, or select text and paste a URL over it. `(` and `[` close themselves.
+- **Sympa greeting:** with *Sympa: On*, the greeting keeps Sympa's personalization (`[% IF user.gecos %] … [% END %]`), so every recipient gets their name. Turn it off for lists without names.
+- **Table of contents:** switch it on/off; reorder topics with ↑/↓.
+- **Sign-off:** at the end of the mail or right after the introduction.
+- **Footer:** a list of blocks (text, link, email, phone) you can add, remove and reorder with ↑/↓.
+- **English: On/Off** includes or drops the English half; your English text is kept either way.
+- **Drafts:** edits are auto-saved in your browser. **Export Draft** downloads all fields as a JSON file (`asta-mail-draft.json`), **Import Draft** loads one back. Drafts from older versions are converted automatically.
+- **Reset / Clear all** goes back to the newsletter defaults.
 
 ## Development
 
@@ -45,7 +47,13 @@ First-time setup on the repo (one-time, manual — can't be scripted):
 
 ## Configuration
 
-The attribution note at the bottom of the page (creation date, author, license link, contact email) is **not** hardcoded in source. Edit the four `define` constants in `vite.config.ts` — `__APP_CREATED__`, `__APP_AUTHOR__`, `__APP_CONTACT_EMAIL__`, `__APP_LICENSE_URL__` — to update it; no app logic changes required.
+The attribution note at the bottom of the page is built from four `define` constants in `vite.config.ts`: `__APP_CREATED__`, `__APP_AUTHOR__`, `__APP_CONTACT_EMAIL__`, `__APP_REPO_URL__`.
+
+To add a mail type, add an entry to `PRESETS` in `src/presets.ts`.
+
+## License
+
+All rights reserved, see `LICENSE`. The AStA logo and corporate design belong to the AStA Uni Bonn; use only with permission. The site is unlisted (`noindex`).
 
 ## Social preview
 
