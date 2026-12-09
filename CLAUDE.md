@@ -224,3 +224,17 @@ Save all field values (including `englishEnabled`) on every change event (deboun
 - No user accounts or saved sessions
 - No image upload (logo is base64-embedded in the template)
 - No React, Vue, or Angular — vanilla TypeScript only
+
+## Agent skills
+
+### Issue tracker
+
+Issues live as local markdown files under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`), recorded as a `Status:` line in each issue file. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root (created lazily). See `docs/agents/domain.md`.
