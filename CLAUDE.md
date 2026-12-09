@@ -38,6 +38,7 @@ asta-mail-builder/
 {
   "dependencies": {
     "easymde": "latest",
+    "font-awesome": "^4.7.0",
     "marked": "^12.0.0"
   },
   "devDependencies": {
@@ -52,6 +53,7 @@ Import in `src/main.ts`:
 import EasyMDE from 'easymde'
 import { marked } from 'marked'
 import 'easymde/dist/easymde.min.css'
+import 'font-awesome/css/font-awesome.min.css' // toolbar icons, bundled (EasyMDE: autoDownloadFontAwesome: false)
 import templateHtml from './template.html?raw'
 ```
 
