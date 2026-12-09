@@ -1,6 +1,6 @@
 # Check the logo shows in Gmail and Outlook
 
-Status: ready-for-human
+Status: ready-for-human (Gmail done, Outlook open)
 Area: Template
 
 ## What
@@ -15,3 +15,7 @@ Host the logo as a file on the GitHub Pages site (`public/`) and reference it by
 
 ## Either way
 The `alt` text should read "AStA Universität Bonn", so a blocked image still names the sender.
+
+## Comments
+
+2026-12-09: Sent from Thunderbird to Gmail: the mail and logo look fine (Thunderbird sends the logo as an attachment). The attachment had a random name; fixed with `filename=AStA-Logo.png` in the data URI (see `docs/template-notes.md`). Outlook and the uni webmail are still to check.

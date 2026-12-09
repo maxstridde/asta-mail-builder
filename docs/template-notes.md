@@ -22,6 +22,8 @@ Many mail clients (notably Gmail in some views and Outlook) strip or ignore `<st
 
 The logo is a base64 PNG inside a fixed-width (300px) table. Thunderbird strips `max-width` from a bare `<img>`, so the table keeps the size cap. Some senders (e.g. the uni webmail) convert it into an attached image on send; that is fine.
 
+Thunderbird also turns it into an attachment when sending. Without a hint it names the file with 16 random characters (`qfUkhlVmbgOsWW0C.png`). The `filename=AStA-Logo.png` parameter in the data URI fixes that: Thunderbird reads it in `MsgUtils.pickFileNameFromUrl()` (`mailnews/compose/src/MimeMessageUtils.sys.mjs`, regex `/filename=(.*);/`). It must be exactly `filename=`, not `name=`, and it must come right before `;base64`. Browsers ignore the extra parameter.
+
 ## Outlook (`<!--[if mso]>`)
 
 The conditional block in `<body>` forces borders off and the grey background on for Outlook's Word rendering engine, which otherwise draws borders around table cells and paints white backgrounds.
