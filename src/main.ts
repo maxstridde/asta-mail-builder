@@ -623,8 +623,12 @@ function exportPdf(): void {
     const style = doc.createElement('style')
     style.textContent =
       `table[class="main"] { width: 90% !important; } td[class="content"] { padding: 20px !important; } ` +
-      // Footer black below the mail: the safety margin reads as footer, not as a gap.
-      `html, body { background: #111111 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }`
+      `*, ::before { -webkit-print-color-adjust: exact; print-color-adjust: exact; } ` +
+      // A full-page black layer behind the mail, so the safety margin below the
+      // footer reads as footer, not as a gap. An element, not the html/body
+      // background: Firefox does not print the page background.
+      `html, body { background: transparent !important; } ` +
+      `body::before { content: ""; position: fixed; inset: 0; background: #111111; z-index: -1; }`
     doc.head.appendChild(style)
     doc.title = fileBaseName() // browsers name the PDF after the printed page's title
     const height = Math.ceil(doc.documentElement.scrollHeight * 1.03) + 20

@@ -172,7 +172,7 @@ The ToC title is a bold 18px `<p>`, not a heading, so it never matches a body he
 - **Copy HTML**: clipboard, "Copied!" for 1.5 s
 - **File names** come from the Draft name (`fileBaseName()`: characters file systems reject become `-`); without a name: `asta-mail.html`, `asta-mail-draft.json`, `asta-mail.pdf`. The PDF name comes from the print frame's `<title>`, which is set to the same base name.
 - **Export .html**: downloads `<name>.html`
-- **Export PDF**: renders the mail in a hidden 420 px iframe, forces the template's `max-width:600px` rules (Chrome ignores that media query when printing), sets `@page { size: 420px <height> }` with height = content × 1.03 + 20 px, and calls `print()`. The frame's background is the footer black, so the safety margin reads as footer, not as a gap. One long page in Chrome/Firefox; Safari may split pages.
+- **Export PDF**: renders the mail in a hidden 420 px iframe, forces the template's `max-width:600px` rules (Chrome ignores that media query when printing), sets `@page { size: 420px <height> }` with height = content × 1.03 + 20 px, and calls `print()`. A fixed full-page black layer (`body::before`, `z-index:-1`, html/body made transparent) sits behind the mail, so the safety margin reads as footer, not as a gap; it has to be an element because Firefox does not print the page background. One long page in Chrome/Firefox; Safari may split pages.
 - **Export / Import Draft**: `<name>.json`; import goes through `normalizeDraft`, parse errors show in `#draft-feedback`.
 - **Reset / Clear all**: confirm, clear localStorage, apply the newsletter preset
 - **English / Sympa / ToC toggles**: pill buttons (`setToggle`), state kept in module variables, field values kept when off
